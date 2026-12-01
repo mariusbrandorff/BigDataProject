@@ -60,6 +60,7 @@ class ATransformer:
 
     def run(self):
         msg: ConsumerRecord
+        batch: list[ConsumerRecord] = []
 
         for msg in self.kafka_consumer:
             if not isinstance(msg, ConsumerRecord):
@@ -67,8 +68,11 @@ class ATransformer:
                 raise Exception(
                     "Message from kafka wasn't the expected type: ConsumerRecord"
                 )
-
-            Thread(self.handle_message(msg), daemon=True).start()
+            batch.append(msg)
+            if (len(batch) > 1000):
+                print("Batch size in mem", sys.getsizeof(batch))
+                Thread(self.handle_message(batch.copy()), daemon=True).start()
+                batch.clear()
 
 
     def handle_message(self, msg: ConsumerRecord):
@@ -86,14 +90,15 @@ class ATransformer:
             data = schemaless_reader(bytes_reader, self.schema)
 
             avro_thread = Thread(None, self.save_avro(data))
-            parquet_thread = Thread(None, self.save_parquet())
-
+            parquet_thread = Thread(None, self.save_parquet(data))
+            
             avro_thread.start()
             parquet_thread.start()
 
             avro_thread.join()
             parquet_thread.join()
 
+            
     def avro_name(self, value: dict) -> str:
         file_hash = hashlib.sha256(str(value).encode("utf-8")).hexdigest()
         return f"{file_hash}.avro"
@@ -106,9 +111,11 @@ class ATransformer:
 
 
     def prune_parquet(self, parquet):
+        """Converts avro to parquet"""
         return parquet
 
 
     def save_parquet(self):
+       
         formatted = self.prune_parquet("")
         pass
