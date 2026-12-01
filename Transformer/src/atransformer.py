@@ -1,5 +1,6 @@
 from abc import abstractmethod
 import io
+import sys
 import json
 from threading import Thread
 from typing import ByteString, Dict
@@ -11,6 +12,8 @@ from hdfs import InsecureClient
 import hashlib
 
 import pandas as pd
+
+from helper import humanbytes
 
 class ATransformer:
     """docstring for ATransformer."""
@@ -69,8 +72,8 @@ class ATransformer:
                     "Message from kafka wasn't the expected type: ConsumerRecord"
                 )
             batch.append(msg)
-            if (len(batch) > 1000):
-                print("Batch size in mem", sys.getsizeof(batch))
+            if (len(batch) > 8):
+                print(f"Batch size in mem {humanbytes(sys.getsizeof(batch)*7)}")
                 Thread(self.handle_message(batch.copy()), daemon=True).start()
                 batch.clear()
 

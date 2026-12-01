@@ -17,3 +17,36 @@ services:
       KAFKA_NUM_PARTITIONS: 3
     ports:
       - 9092:9092
+  # HDFS
+  namenode:
+    image: apache/hadoop:3.3.6
+    hostname: namenode
+    user: root
+    command: >
+      bash -c "[ -d /hadoop/dfs/name/current ] || hdfs namenode -format -nonInteractive;
+               exec hdfs namenode"
+    ports:
+      - "9870:9870"
+      - "8020:8020"
+    volumes:
+      - ./conf/core-site.xml:/opt/hadoop/etc/hadoop/core-site.xml:ro
+      - ./conf/hdfs-site.xml:/opt/hadoop/etc/hadoop/hdfs-site.xml:ro
+      - nn-data:/hadoop/dfs/name
+
+  datanode:
+    image: apache/hadoop:3.3.6
+    hostname: datanode
+    user: root
+    command: ["hdfs", "datanode"]
+    ports:
+      - "9864:9864"
+    volumes:
+      - ./conf/core-site.xml:/opt/hadoop/etc/hadoop/core-site.xml:ro
+      - ./conf/hdfs-site.xml:/opt/hadoop/etc/hadoop/hdfs-site.xml:ro
+      - dn-data:/hadoop/dfs/data
+    depends_on:
+      - namenode
+
+volumes:
+  nn-data:
+  dn-data:
