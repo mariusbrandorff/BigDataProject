@@ -1,10 +1,6 @@
-import asyncio
 import io
-from pathlib import Path
 import httpx
 import threading
-
-from dotenv import load_dotenv
 
 import avro
 import avro.io
@@ -12,6 +8,7 @@ import avro.schema
 from datetime import datetime, timezone
 
 #kafka imports
+
 from kafka import KafkaConsumer, KafkaProducer
 from tcgdexsdk import TCGdex
 
@@ -83,12 +80,12 @@ class TCGDexHandler:
                         "firstEdition": card.variants.firstEdition,
                         "wPromo": card.variants.wPromo,
                     },
-                    "price": self.getCardPrice(card.id),
+                    "price": self.get_card_price(card.id),
                 }, encoder)
         raw_bytes = bytes_writer.getvalue()
         return bytes_writer.getvalue()
 
-    def getCardPrice(self, card_id: str) -> float | None:
+    def get_card_price(self, card_id: str) -> float | None:
         """Fetch the price of a card from the TCGdex API."""
         url = f"https://api.tcgdex.net/v2/en/cards/{card_id}"
 
@@ -115,6 +112,10 @@ class TCGDexHandler:
         future = self.kafka_producer.send(self.out_topic, value = data, key = card_id.encode("utf-8"))
         future.get(timeout=10)
         self.cards.add(card_id)
+        return card
+    
+    def get_tracked_cards(self):
+        return self.cards
 
     def kafka_listen(self):
 
