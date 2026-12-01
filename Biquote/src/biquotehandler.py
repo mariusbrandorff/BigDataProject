@@ -16,6 +16,8 @@ from signalrcore.aio.aio_hub_connection_builder import (
 
 from models import json_to_tick, to_avro_tick
 
+NEW_MSG = b"\x00"
+NEW_SCHEMA = b"\x01"
 
 class BiquoteHandler:
 
@@ -73,7 +75,9 @@ class BiquoteHandler:
     def schema(self) -> avro.schema.Schema:
         """Returns the avro schema. If any changes have been made since last return, it loads the new schema."""
         if self._schema is None:
-            self._schema = avro.schema.parse(open("schema.avsc").read())
+            schema_str = open("schema.avsc").read()
+            self._schema = avro.schema.parse(schema_str)
+            self.kafka_producer.send(self.out_topic, NEW_SCHEMA + schema_str.encode("utf-8"))
         return self._schema
 
     # Properties
@@ -119,7 +123,7 @@ class BiquoteHandler:
             bytes_writer = io.BytesIO()
             encoder = avro.io.BinaryEncoder(bytes_writer)
             writer.write(to_avro_tick(tick), encoder)
-            raw_bytes = bytes_writer.getvalue()
+            raw_bytes = NEW_MSG + bytes_writer.getvalue()
             self.kafka_producer.send(self.out_topic, raw_bytes)
 
     # Kafka
