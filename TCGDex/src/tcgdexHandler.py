@@ -80,12 +80,12 @@ class TCGDexHandler:
                         "firstEdition": card.variants.firstEdition,
                         "wPromo": card.variants.wPromo,
                     },
-                    "price": self.get_card_price(card.id),
+                    "tcgplayer": self.get_card_price(card.id),
                 }, encoder)
         raw_bytes = bytes_writer.getvalue()
         return bytes_writer.getvalue()
 
-    def get_card_price(self, card_id: str) -> float | None:
+    def get_card_price(self, card_id: str) -> dict | None:
         """Fetch the price of a card from the TCGdex API."""
         url = f"https://api.tcgdex.net/v2/en/cards/{card_id}"
 
@@ -93,10 +93,22 @@ class TCGDexHandler:
         response.raise_for_status() # Håndter error ellers crasher den
 
         data = response.json()
-    
+
         pricing = data.get("pricing") or {}
-        cardmarket = pricing.get("cardmarket") or {}
-        return cardmarket.get("trend")
+        tcgplayer = pricing.get("tcgplayer") or {}
+        
+        updated = tcgplayer.get("updated")
+        
+        return {
+            "updated": datetime.fromisoformat(
+                updated.replace("Z", "+00:00")
+            ) 
+            if updated else None,
+            "unit": tcgplayer.get("unit"),
+            "normal": tcgplayer.get("normal"),
+            "reverse": tcgplayer.get("reverse")
+        }
+        
 
     def process_card(self, card_id: str):
         """Fetch the card data from the TCGdex API and serialize it to Avro format."""

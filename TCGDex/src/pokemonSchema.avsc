@@ -36,8 +36,59 @@
                 }
             ],
             "default": null
+        },
+        {
+            "name": "tcgplayer",
+            "type": [
+                "null",
+                {
+                    "type": "record",
+                    "name": "TCGPlayer",
+                    "fields": [
+                        {
+                            "name": "updated",
+                            "type": [
+                                "null",
+                                {
+                                    "type": "long",
+                                    "logicalType": "timestamp-millis"
+                                }
+                            ],
+                            "default": null
+                        },
+                        {
+                            "name": "unit",
+                            "type": ["null", "string"],
+                            "default": null
+                        },
+                        {
+                            "name": "normal",
+                            "type": [
+                                "null",
+                                {
+                                    "type": "record",
+                                    "name": "PriceDetails",
+                                    "fields": [
+                                        {"name": "productId", "type": ["null", "long"], "default": null},
+                                        {"name": "lowPrice", "type": ["null", "double"], "default": null},
+                                        {"name": "midPrice", "type": ["null", "double"], "default": null},
+                                        {"name": "highPrice", "type": ["null", "double"], "default": null},
+                                        {"name": "marketPrice", "type": ["null", "double"], "default": null},
+                                        {"name": "directLowPrice", "type": ["null", "double"], "default": null}
+                                    ]
+                                }
+                            ],
+                            "default": null
+                        },
+                        {
+                            "name": "reverse",
+                            "type": ["null", "PriceDetails"],
+                            "default": null
+                        }
+                    ]
+                }
+            ],
+            "default": null
         }
-    ],
-    "default": null
+    ]
 }
-
