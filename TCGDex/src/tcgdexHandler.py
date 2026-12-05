@@ -117,6 +117,9 @@ class TCGDexHandler:
     def get_tracked_cards(self):
         return self.cards
 
+    def populate_tracked_cards(self, card_id: str):
+        self.cards.add(card_id)
+    
     def kafka_listen(self):
 
         consumer = self.kafka_consumer
