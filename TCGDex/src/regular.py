@@ -6,7 +6,7 @@ import os
 from apscheduler.schedulers.blocking import BlockingScheduler
 from apscheduler.triggers.cron import CronTrigger
 from pyhive import hive
-from TCGDex.src.hiveController import insert_into_tracked_cards, get_tracked_cards_hdfs
+from hiveController import insert_into_tracked_cards, get_tracked_cards_hdfs
 from tcgdexHandler import TCGDexHandler
 
 connection = hive.Connection(
