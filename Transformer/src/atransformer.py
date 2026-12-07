@@ -1,11 +1,18 @@
 from abc import abstractmethod
+from dataclasses import dataclass
+from datetime import datetime
 import io
 import sys
 import json
+from time import sleep
+import pyarrow
+import pyarrow._hdfs
+import pyarrow.parquet
 from threading import Thread
-from typing import ByteString, Dict
+from typing import Any, ByteString, Dict
 from fastavro import parse_schema, schemaless_reader
 from fastavro.types import AvroMessage, Schema
+from pyarrow import parquet
 from kafka import KafkaConsumer, KafkaProducer
 from kafka.consumer.fetcher import ConsumerRecord
 from hdfs import InsecureClient
@@ -13,7 +20,17 @@ import hashlib
 
 import pandas as pd
 
+from batcher import Batcher
 from helper import humanbytes
+
+@dataclass
+class SchemaContainer: #TODO: Better name
+    schema: Schema
+    start: int
+    end: int | None = None
+
+    def __hash__(self) -> int:
+        return hash(self.start) + hash(self.end)
 
 class ATransformer:
     """docstring for ATransformer."""
@@ -58,12 +75,13 @@ class ATransformer:
             self._topic_name = self.in_topic[:-4] # Remove _out
         return self._topic_name
 
-    schema: Schema | None = None
+    schemas: list[SchemaContainer] = []
 
 
     def run(self):
+        self.hdfs.delete("/ingestion", True)
         msg: ConsumerRecord
-        batch: list[ConsumerRecord] = []
+        batcher = Batcher(160, self.handle_message, 1000)
 
         for msg in self.kafka_consumer:
             if not isinstance(msg, ConsumerRecord):
@@ -71,54 +89,96 @@ class ATransformer:
                 raise Exception(
                     "Message from kafka wasn't the expected type: ConsumerRecord"
                 )
-            batch.append(msg)
-            if (len(batch) > 8):
-                print(f"Batch size in mem {humanbytes(sys.getsizeof(batch)*7)}")
-                Thread(self.handle_message(batch.copy()), daemon=True).start()
-                batch.clear()
+            batcher.add(msg)
+            
 
-
-    def handle_message(self, msg: ConsumerRecord):
+    def handle_message(self, messages: list[ConsumerRecord]):
         """Handles types and conversions, saves avro and transforms avro to parquet"""
-        if (isinstance(msg.value, bytes)):
-            first_byte = msg.value[:1]
-            if first_byte == b"\x01": # Schema
-                self.schema = parse_schema(json.loads(msg.value[1:].decode("utf-8")))
-                return
-            if self.schema == None:
-                raise Exception("No schema provided before attempting to receive message")
-            
-            bytes_reader = io.BytesIO(msg.value[1:])
+        messages = sorted(messages, key=lambda m: m.timestamp)
+        print(f"Handling {len(messages)} messages at once")
+        data: dict[SchemaContainer, list[AvroMessage]] = {}
+        for msg in messages:
+            if (isinstance(msg.value, bytes)):
+                first_byte = msg.value[:1]
+                # print(first_byte)
+                if first_byte == b"\x01": # Schema
+                    # TODO: if two threads have a new shcema at the same time, how to handle?
+                    new_schema = SchemaContainer(parse_schema(json.loads(msg.value[1:].decode("utf-8"))), msg.timestamp)
+                    if (len(self.schemas) > 0):
+                        last_schema = self.schemas[-1]
+                        last_schema.end = new_schema.start
+                    self.schemas.append(new_schema)
+                    continue
+                retries = 1
+                while len(self.schemas) == 0:
+                    sleep(1 * retries)
+                    retries += 1
+
+                    if retries >= 5: break
+                if len(self.schemas) == 0:
+                    raise Exception("No schema provided before attempting to receive message")
+                
+                bytes_reader = io.BytesIO(msg.value[1:])
+                
+                # print(self.schemas)
+                current_schema = next(
+                    (
+                        sc for sc in self.schemas
+                        if sc.start <= msg.timestamp and (sc.end is None or msg.timestamp < sc.end)
+                    ),
+                    None,
+                )
+                if current_schema is None:
+                    raise ValueError(
+                        f"No schema covers timestamp {msg.timestamp} (offset {msg.offset})"
+                    )
+                if current_schema not in data.keys():
+                    data[current_schema] = []
+                data[current_schema].append(schemaless_reader(bytes_reader, current_schema.schema))
+
+        avro_thread = Thread(None, target=self.save_avro, args=(data,))
+        parquet_thread = Thread(None, target=self.save_parquet, args=(data,))
         
-            data = schemaless_reader(bytes_reader, self.schema)
+        avro_thread.start()
+        parquet_thread.start()
 
-            avro_thread = Thread(None, self.save_avro(data))
-            parquet_thread = Thread(None, self.save_parquet(data))
-            
-            avro_thread.start()
-            parquet_thread.start()
-
-            avro_thread.join()
-            parquet_thread.join()
+        avro_thread.join()
+        parquet_thread.join()
 
             
     def avro_name(self, value: dict) -> str:
         file_hash = hashlib.sha256(str(value).encode("utf-8")).hexdigest()
         return f"{file_hash}.avro"
     
-    def save_avro(self, value: AvroMessage):
-        if isinstance(value, Dict):
-            name = self.avro_name(value)
-            print(name)
-            # self.hdfs.write(f"/ingestion/avro/{self.topic_name}/{name}", data=value)
-
-
-    def prune_parquet(self, parquet):
-        """Converts avro to parquet"""
-        return parquet
-
-
-    def save_parquet(self):
-       
-        formatted = self.prune_parquet("")
+    def save_avro(self, value: dict[SchemaContainer, list[AvroMessage]]):
+        # if isinstance(value, Dict):
+        #     name = self.avro_name(value)
+        #     print(name)
+        #     # self.hdfs.write(f"/ingestion/avro/{self.topic_name}/{name}", data=value)
         pass
+
+
+    def parquet_name(self, value: list[dict]):
+        timestamp = value[0]["timestamp"]
+        if (isinstance(timestamp, datetime)):
+            return f"{timestamp.timestamp()}.parquet"
+        return f"{value[0]["timestamp"]}.parquet"
+
+    def prune_parquet(self, v: dict):
+        """Converts avro to parquet"""
+        
+        return v
+
+
+    def save_parquet(self, value: dict[SchemaContainer, list[dict]]):
+        for schema_c, v in value.items():
+            pruned_v = [self.prune_parquet(_v) for _v in v]
+            table = pyarrow.Table.from_pylist(pruned_v)
+            filename = f"/ingestion/parquet/{self.topic_name}/{self.parquet_name(pruned_v)}"
+
+            buf = io.BytesIO()
+            parquet.write_table(table, buf) # Write to memory
+            print(f"Writing file {humanbytes(buf.getbuffer().nbytes)}")
+
+            self.hdfs.write(filename, buf.getvalue(), overwrite=True)
+
