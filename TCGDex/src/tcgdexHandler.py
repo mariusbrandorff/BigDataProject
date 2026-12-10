@@ -94,6 +94,10 @@ class TCGDexHandler:
 
         data = response.json()
 
+        if response.status_code != 200 or "pricing" not in data:
+            print(f"Failed to fetch price for card {card_id}: {data}")
+            return None
+        
         pricing = data.get("pricing") or {}
         tcgplayer = pricing.get("tcgplayer") or {}
         
@@ -113,11 +117,14 @@ class TCGDexHandler:
     def process_card(self, card_id: str):
         """Fetch the card data from the TCGdex API and serialize it to Avro format."""
         tcgdex = TCGdex()
-        card = tcgdex.card.getSync(card_id)
-
-        if card is None:
-            print(f"Card {card_id} not found")
-            return
+        
+        try:
+            card = tcgdex.card.getSync(card_id)
+        except Exception as e:
+            print(f"Error occurred while fetching card {card_id}: {e}")
+            self.cards.remove(card_id)
+            raise Exception(f"Error occurred while fetching card {card_id}: {e}") from e    
+       
 
         data = self.serialize(card)
 
@@ -141,4 +148,7 @@ class TCGDexHandler:
             if card_id not in self.cards:
                 print(f"Received new card ID: {card_id}")
                 # Fetch the card data from the TCGdex API
-                self.process_card(card_id)
+                try:
+                    self.process_card(card_id)
+                except Exception as e:
+                    print(e)

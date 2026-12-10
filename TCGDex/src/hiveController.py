@@ -52,6 +52,7 @@ def get_tracked_cards_hdfs():
     """)
     
     tracked_cards = cursor.fetchall()
+    print("kakao")
     
     return tracked_cards
 
