@@ -153,7 +153,7 @@ class ATransformer:
             for schema, v in value.items():
                 buf = io.BytesIO()
                 fastavro.writer(buf, schema.schema, v)
-                filename = f"/ingestion/avro/{self.topic_name}/{self.avro_name(v)}"
+                filename = f"/ingestion/avro/topic={self.topic_name}/{self.avro_name(v)}"
                 self.hdfs.write(filename, buf.getvalue(), overwrite=False)
                 
 
@@ -171,7 +171,7 @@ class ATransformer:
         for schema_c, v in value.items():
             pruned_v = [self.prune_parquet(_v) for _v in v]
             table = pyarrow.Table.from_pylist(pruned_v)
-            filename = f"/ingestion/parquet/{self.topic_name}/{self.parquet_name(pruned_v)}"
+            filename = f"/ingestion/parquet/topic={self.topic_name}/{self.parquet_name(pruned_v)}"
 
             buf = io.BytesIO()
             parquet.write_table(table, buf) # Write to memory
