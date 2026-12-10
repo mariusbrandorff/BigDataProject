@@ -1,0 +1,27 @@
+<?xml version="1.0"?>
+<configuration>
+  <!-- Metastore -->
+  <property><name>hive.metastore.uris</name><value>thrift://hive-metastore:9083</value></property>
+  <property><name>hive.metastore.warehouse.dir</name><value>hdfs://namenode:8020/user/hive/warehouse</value></property>
+  <property><name>metastore.event.db.notification.api.auth</name><value>false</value></property>
+
+  <!-- PostgreSQL -->
+  <property><name>javax.jdo.option.ConnectionURL</name><value>jdbc:postgresql://postgresql:5432/hive</value></property>
+  <property><name>javax.jdo.option.ConnectionDriverName</name><value>org.postgresql.Driver</value></property>
+  <property><name>javax.jdo.option.ConnectionUserName</name><value>hive</value></property>
+  <property><name>javax.jdo.option.ConnectionPassword</name><value>hive</value></property>
+
+  <!-- HiveServer2: Tez in local mode, no YARN needed -->
+  <property><name>hive.server2.enable.doAs</name><value>false</value></property>
+  <property><name>hive.execution.engine</name><value>tez</value></property>
+  <property><name>tez.local.mode</name><value>true</value></property>
+  <property><name>tez.runtime.optimize.local.fetch</name><value>true</value></property>
+  <property><name>tez.ignore.lib.uris</name><value>true</value></property>
+  <property><name>mapreduce.framework.name</name><value>local</value></property>
+  <property><name>hive.exec.submit.local.task.via.child</name><value>false</value></property>
+  <property><name>hive.tez.exec.inplace.progress</name><value>false</value></property>
+
+  <!-- Scratch space on HDFS -->
+  <property><name>hive.exec.scratchdir</name><value>/tmp/hive</value></property>
+  <property><name>hive.user.install.directory</name><value>/tmp/hive-install</value></property>
+</configuration>

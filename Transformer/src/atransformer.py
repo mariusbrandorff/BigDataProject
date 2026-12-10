@@ -1,8 +1,10 @@
 from dataclasses import dataclass
+from datetime import datetime
 import io
 import pickle
 import json
 from time import sleep
+from typing import TypedDict
 import pyarrow
 from threading import Thread
 import fastavro
@@ -11,7 +13,7 @@ from fastavro.types import AvroMessage, Schema
 from pyarrow import parquet
 from kafka import KafkaConsumer
 from kafka.consumer.fetcher import ConsumerRecord
-from hdfs import InsecureClient
+from hdfs import InsecureClient as HDFSClient
 import hashlib
 
 from batcher import Batcher
@@ -25,6 +27,13 @@ class SchemaContainer: #TODO: Better name
 
     def __hash__(self) -> int:
         return hash(self.start) + hash(self.end)
+
+class PrunedParquet(TypedDict):
+    id: str
+    bid: float
+    high: float
+    low: float
+    timestamp: datetime
 
 class ATransformer:
     """docstring for ATransformer."""
@@ -52,12 +61,15 @@ class ATransformer:
         return self._kafka_consumer
 
 
-    _hdfs: InsecureClient | None = None
+    hdfs_folder = "/ingestion"
+    _hdfs: HDFSClient | None = None
 
     @property
-    def hdfs(self) -> InsecureClient:
+    def hdfs(self) -> HDFSClient:
         if self._hdfs == None:
-            self._hdfs = InsecureClient(self.hdfs_host, "root")
+            self._hdfs = HDFSClient(self.hdfs_host, "root")
+            self._hdfs.makedirs(self.hdfs_folder, 777)
+            self._hdfs.set_permission(self.hdfs_folder, 777)
         return self._hdfs
 
 
@@ -73,7 +85,9 @@ class ATransformer:
 
 
     def run(self):
-        self.hdfs.delete("/ingestion", True)
+        print(f"Starting {self.topic_name} transformer")
+        self.hdfs.delete(self.hdfs_folder, recursive=True)
+
         msg: ConsumerRecord
         batcher = Batcher(160, self.handle_message, 3000)
 
@@ -89,7 +103,7 @@ class ATransformer:
     def handle_message(self, messages: list[ConsumerRecord]):
         """Handles types and conversions, saves avro and transforms avro to parquet"""
         messages = sorted(messages, key=lambda m: m.timestamp)
-        print(f"Handling {len(messages)} messages at once")
+        print(f"Handling {len(messages)} messages at once for {self.topic_name}")
         data: dict[SchemaContainer, list[AvroMessage]] = {}
         for msg in messages:
             if (isinstance(msg.value, bytes)):
@@ -153,29 +167,34 @@ class ATransformer:
             for schema, v in value.items():
                 buf = io.BytesIO()
                 fastavro.writer(buf, schema.schema, v)
-                filename = f"/ingestion/avro/topic={self.topic_name}/{self.avro_name(v)}"
-                self.hdfs.write(filename, buf.getvalue(), overwrite=False)
+                filename = f"{self.hdfs_folder}/avro/topic={self.topic_name}/{self.avro_name(v)}" # type: ignore
+                self.hdfs.write(filename, buf.getvalue(), overwrite=False, permission=777)
                 
 
-    def parquet_name(self, value: list[dict]):
+    def parquet_name(self, value: list[PrunedParquet]):
         file_hash = hashlib.sha256(pickle.dumps(value)).hexdigest()
         return f"{file_hash}.parquet"
 
-    def prune_parquet(self, v: dict):
+    def group_parquet(self, v: list[dict]) -> dict[str, list[dict]]:
+        """Group the parquet data into groups based on source"""
+        return {"base": v}
+
+    def prune_parquet(self, v: dict) -> PrunedParquet:
         """Converts avro to parquet"""
         # Done in specific transformer classes
-        return v
+        return PrunedParquet(**v)
 
 
     def save_parquet(self, value: dict[SchemaContainer, list[dict]]):
         for schema_c, v in value.items():
-            pruned_v = [self.prune_parquet(_v) for _v in v]
-            table = pyarrow.Table.from_pylist(pruned_v)
-            filename = f"/ingestion/parquet/topic={self.topic_name}/{self.parquet_name(pruned_v)}"
+            for source, v in self.group_parquet(v).items():
+                pruned_v = [self.prune_parquet(_v) for _v in v]
+                table = pyarrow.Table.from_pylist(pruned_v)
+                filename = f"{self.hdfs_folder}/parquet/topic={self.topic_name}/source={source}/{self.parquet_name(pruned_v)}"
 
-            buf = io.BytesIO()
-            parquet.write_table(table, buf) # Write to memory
-            print(f"Writing file {humanbytes(buf.getbuffer().nbytes)}")
+                buf = io.BytesIO()
+                parquet.write_table(table, buf) # Write to memory
+                print(f"Writing file {humanbytes(buf.getbuffer().nbytes)}")
 
-            self.hdfs.write(filename, buf.getvalue(), overwrite=True)
+                self.hdfs.write(filename, buf.getvalue(), overwrite=True, permission=777)
 

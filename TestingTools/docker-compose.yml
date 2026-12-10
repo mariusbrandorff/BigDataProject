@@ -47,6 +47,86 @@ services:
     depends_on:
       - namenode
 
+  # One-shot: create the HDFS directories Hive needs
+  hdfs-init:
+    image: apache/hadoop:3.3.6
+    user: root
+    command:
+      - bash
+      - -c
+      - |
+        until hdfs dfs -mkdir -p /tmp /user/hive/warehouse; do sleep 3; done
+        hdfs dfs -chmod 1777 /tmp
+        hdfs dfs -chown -R hive /user/hive
+    volumes:
+      - ./conf/core-site.xml:/opt/hadoop/etc/hadoop/core-site.xml:ro
+      - ./conf/hdfs-site.xml:/opt/hadoop/etc/hadoop/hdfs-site.xml:ro
+    depends_on:
+      - namenode
+      - datanode
+
+  # Hive
+  postgresql:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: hive
+      POSTGRES_USER: hive
+      POSTGRES_PASSWORD: hive
+    volumes:
+      - pg-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "hive", "-d", "hive"]
+      interval: 5s
+      retries: 20
+
+  hive-metastore:
+    image: apache/hive:4.2.1
+    hostname: hive-metastore
+    environment:
+      SERVICE_NAME: metastore
+      DB_DRIVER: postgres
+      HIVE_CUSTOM_CONF_DIR: /hive_conf
+    ports:
+      - "9083:9083"
+    volumes:
+      - ./conf/core-site.xml:/hive_conf/core-site.xml:ro
+      - ./conf/hdfs-site.xml:/hive_conf/hdfs-site.xml:ro
+      - ./conf/hive-site.xml:/hive_conf/hive-site.xml:ro
+      - ./lib/postgresql.jar:/opt/hive/lib/postgresql.jar:ro
+    depends_on:
+      postgresql:
+        condition: service_healthy
+      hdfs-init:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/9083"]
+      interval: 5s
+      retries: 60
+
+  hiveserver2:
+    image: apache/hive:4.2.1
+    hostname: hiveserver2
+    environment:
+      SERVICE_NAME: hiveserver2
+      HIVE_CUSTOM_CONF_DIR: /hive_conf
+      IS_RESUME: "true"
+    ports:
+      - "10000:10000"
+      - "10002:10002"
+    volumes:
+      - ./conf/core-site.xml:/hive_conf/core-site.xml:ro
+      - ./conf/hdfs-site.xml:/hive_conf/hdfs-site.xml:ro
+      - ./conf/hive-site.xml:/hive_conf/hive-site.xml:ro
+    depends_on:
+      hive-metastore:
+        condition: service_healthy
+
+# Avoids underscores in container DNS names, which Hive can't parse
+networks:
+  default:
+    name: devnet
+
 volumes:
   nn-data:
   dn-data:
+  pg-data:

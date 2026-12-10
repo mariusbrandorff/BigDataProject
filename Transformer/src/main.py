@@ -52,9 +52,9 @@ def main():
     tcg_dex = TCGDexTransformer(args.tcgdex_topic, args.bootstrap_servers, args.hdfs_host)
 
     threads = [
-        Thread(None, biquote.run()),
-        Thread(None, open_skin.run()),
-        Thread(None, tcg_dex.run())
+        Thread(None, target=biquote.run),
+        Thread(None, target=open_skin.run),
+        Thread(None, target=tcg_dex.run)
     ]
 
     for thread in threads:
