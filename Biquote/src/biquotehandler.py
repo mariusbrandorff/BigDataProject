@@ -36,7 +36,7 @@ class BiquoteHandler:
     def __init__(self, in_topic: str, out_topic: str, bootstrap_servers: str):
         self.conn = (
             AIOHubConnectionBuilder()
-            .with_url("https://biquote.io/hubs/tick")
+            .with_url("https://biquote.io/hubs/tick", options={"verify_ssl": False})
             .configure_logging(logging.DEBUG)
             .build()
         )

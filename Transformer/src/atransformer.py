@@ -1,24 +1,18 @@
-from abc import abstractmethod
 from dataclasses import dataclass
-from datetime import datetime
 import io
-import sys
+import pickle
 import json
 from time import sleep
 import pyarrow
-import pyarrow._hdfs
-import pyarrow.parquet
 from threading import Thread
-from typing import Any, ByteString, Dict
+import fastavro
 from fastavro import parse_schema, schemaless_reader
 from fastavro.types import AvroMessage, Schema
 from pyarrow import parquet
-from kafka import KafkaConsumer, KafkaProducer
+from kafka import KafkaConsumer
 from kafka.consumer.fetcher import ConsumerRecord
 from hdfs import InsecureClient
 import hashlib
-
-import pandas as pd
 
 from batcher import Batcher
 from helper import humanbytes
@@ -48,7 +42,7 @@ class ATransformer:
 
 
     _kafka_consumer: KafkaConsumer | None = None
-    
+
     @property
     def kafka_consumer(self) -> KafkaConsumer:
         if self._kafka_consumer == None:
@@ -56,8 +50,8 @@ class ATransformer:
                 self.in_topic, bootstrap_servers=self.bootstrap_servers, auto_offset_reset="earliest"
             )
         return self._kafka_consumer
-    
-    
+
+
     _hdfs: InsecureClient | None = None
 
     @property
@@ -81,7 +75,7 @@ class ATransformer:
     def run(self):
         self.hdfs.delete("/ingestion", True)
         msg: ConsumerRecord
-        batcher = Batcher(160, self.handle_message, 1000)
+        batcher = Batcher(160, self.handle_message, 3000)
 
         for msg in self.kafka_consumer:
             if not isinstance(msg, ConsumerRecord):
@@ -90,7 +84,7 @@ class ATransformer:
                     "Message from kafka wasn't the expected type: ConsumerRecord"
                 )
             batcher.add(msg)
-            
+
 
     def handle_message(self, messages: list[ConsumerRecord]):
         """Handles types and conversions, saves avro and transforms avro to parquet"""
@@ -117,9 +111,9 @@ class ATransformer:
                     if retries >= 5: break
                 if len(self.schemas) == 0:
                     raise Exception("No schema provided before attempting to receive message")
-                
+
                 bytes_reader = io.BytesIO(msg.value[1:])
-                
+
                 # print(self.schemas)
                 current_schema = next(
                     (
@@ -138,35 +132,38 @@ class ATransformer:
 
         avro_thread = Thread(None, target=self.save_avro, args=(data,))
         parquet_thread = Thread(None, target=self.save_parquet, args=(data,))
-        
+
         avro_thread.start()
         parquet_thread.start()
 
         avro_thread.join()
         parquet_thread.join()
 
-            
-    def avro_name(self, value: dict) -> str:
-        file_hash = hashlib.sha256(str(value).encode("utf-8")).hexdigest()
+
+    def avro_name(self, value: list[dict]) -> str:
+        file_hash = hashlib.sha256(pickle.dumps(value)).hexdigest()
         return f"{file_hash}.avro"
-    
+
     def save_avro(self, value: dict[SchemaContainer, list[AvroMessage]]):
         # if isinstance(value, Dict):
         #     name = self.avro_name(value)
         #     print(name)
         #     # self.hdfs.write(f"/ingestion/avro/{self.topic_name}/{name}", data=value)
-        pass
-
+        if isinstance(value, dict):
+            for schema, v in value.items():
+                buf = io.BytesIO()
+                fastavro.writer(buf, schema.schema, v)
+                filename = f"/ingestion/avro/{self.topic_name}/{self.avro_name(v)}"
+                self.hdfs.write(filename, buf.getvalue(), overwrite=False)
+                
 
     def parquet_name(self, value: list[dict]):
-        timestamp = value[0]["timestamp"]
-        if (isinstance(timestamp, datetime)):
-            return f"{timestamp.timestamp()}.parquet"
-        return f"{value[0]["timestamp"]}.parquet"
+        file_hash = hashlib.sha256(pickle.dumps(value)).hexdigest()
+        return f"{file_hash}.parquet"
 
     def prune_parquet(self, v: dict):
         """Converts avro to parquet"""
-        
+        # Done in specific transformer classes
         return v
 
 
