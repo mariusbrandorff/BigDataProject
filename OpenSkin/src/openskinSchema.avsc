@@ -2,6 +2,8 @@
 	"type": "record",
 	"name": "Skin",
 	"fields": [
+		{ "name": "id", "type": "string" },
+		{ "name": "name", "type": "string" },
 		{ "name": "item", "type": "string" },
 		{ "name": "icon_url", "type": "string" },
 		{ "name": "prices", "type": "string" },
@@ -19,6 +21,7 @@
 				]
 			}	
 		},
+		{ "name": "metrics", "type": "string"},
 		{ "name": "updated_at", "type": {
 			"type": "long",
 			"logicalType": "timestamp-millis"
