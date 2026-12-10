@@ -6,7 +6,7 @@ import os
 from apscheduler.schedulers.blocking import BlockingScheduler
 from apscheduler.triggers.cron import CronTrigger
 from pyhive import hive
-from TCGDex.src.hiveController import insert_into_tracked_cards, get_tracked_cards_hdfs
+from hiveController import insert_into_tracked_cards, get_tracked_cards_hdfs
 from tcgdexHandler import TCGDexHandler
 
 connection = hive.Connection(
@@ -24,8 +24,8 @@ def job_get_tracked_cards(handler: object = TCGDexHandler):
     cards = get_tracked_cards_hdfs() #Get new cards from kafka and add to trackedCards table in hive
 
     for card in cards:
-        handler.populate_tracked_cards(card.id)
-        print("card: "+card.name)
+        handler.populate_tracked_cards(card)
+        print("card: "+ str(card))
 
     cursor.execute("""
         SELECT * FROM trackedCards

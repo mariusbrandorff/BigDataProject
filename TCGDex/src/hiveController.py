@@ -1,4 +1,5 @@
 from pyhive import hive
+from datetime import datetime
 
 connection = hive.Connection(
         host="localhost",
@@ -31,6 +32,8 @@ def create_tables():
             )
     """)
 
+    print("Tables created successfully.")
+
 def insert_into_tracked_cards(id: str):
     cursor.execute(f"""
         INSERT INTO trackedCards (id) VALUES ('{id}')
@@ -49,6 +52,7 @@ def get_tracked_cards_hdfs():
     """)
     
     tracked_cards = cursor.fetchall()
+    print("kakao")
     
     return tracked_cards
 
