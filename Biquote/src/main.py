@@ -1,11 +1,13 @@
 from argparse import ArgumentParser
 import asyncio
+import logging
 
+from logger import setup_logging
 from biquotehandler import BiquoteHandler
 from envdefault import EnvDefault
 
 # Don't touch, I will do this :)
-
+setup_logging(logging.INFO)
 
 async def main():
     parser = ArgumentParser()
@@ -16,6 +18,14 @@ async def main():
         action=EnvDefault,
         envvar="BOOTSTRAP_SERVER",
         help="Specify the bootstrap server for kafka (can also be specified using BOOTSTRAP_SERVER environment variable)"
+    )
+    parser.add_argument(
+        "-H",
+        "--hive-host",
+        dest="hive_host",
+        action=EnvDefault,
+        envvar="HIVE_HOST",
+        help="Specify the host for hive (can also be specified using HIVE_HOST environment variable)"
     )
 
     parser.add_argument(
@@ -36,8 +46,8 @@ async def main():
     )
 
     args = parser.parse_args()
-
-    handler = BiquoteHandler(args.in_topic, args.out_topic, args.bootstrap_server)
+    logging.info(f"Starting handler with In: {args.in_topic}, Out: {args.out_topic}, Bootstrap: {args.bootstrap_server}, Hive: {args.hive_host}")
+    handler = BiquoteHandler(args.in_topic, args.out_topic, args.bootstrap_server, args.hive_host)
 
     await handler.start()
     while handler.is_running:
