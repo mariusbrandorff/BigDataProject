@@ -4,7 +4,7 @@ import io
 import pickle
 import json
 from time import sleep
-from typing import TypedDict
+from typing import Literal, TypedDict
 import pyarrow
 from threading import Thread
 import fastavro
@@ -68,10 +68,15 @@ class ATransformer:
     def hdfs(self) -> HDFSClient:
         if self._hdfs == None:
             self._hdfs = HDFSClient(self.hdfs_host, "root")
-            self._hdfs.makedirs(self.hdfs_folder, 777)
-            self._hdfs.set_permission(self.hdfs_folder, 777)
         return self._hdfs
 
+    def hdfs_path(self, intermediary: Literal['avro', 'parquet']):
+        """"Intermediary is 'avro' or 'parquet'"""""
+        return f"{self.hdfs_folder}/{intermediary}/topic={self.topic_name}/"
+
+    def setup_hdfs(self):
+        self.hdfs.makedirs(self.hdfs_path("avro"), 777)
+        self.hdfs.makedirs(self.hdfs_path("parquet"), 777)
 
     _topic_name: str | None = None
 
@@ -86,7 +91,7 @@ class ATransformer:
 
     def run(self):
         print(f"Starting {self.topic_name} transformer")
-        self.hdfs.delete(self.hdfs_folder, recursive=True)
+        self.setup_hdfs()
 
         msg: ConsumerRecord
         batcher = Batcher(160, self.handle_message, 3000)
