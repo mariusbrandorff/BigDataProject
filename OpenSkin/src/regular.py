@@ -6,12 +6,12 @@ import os
 from apscheduler.schedulers.blocking import BlockingScheduler
 from apscheduler.triggers.cron import CronTrigger
 from pyhive import hive
-from Openskin.src.hiveController import insert_into_tracked_skins, get_tracked_skins_hdfs
+from OpenSkin.src.hiveController import insert_into_tracked_skins, get_tracked_skins_hdfs
 from openskinhandler import OpenSkinHandler
 
 connection = hive.Connection(
         host="localhost",
-        port=8001,
+        port=8001, # Is this the right port??
         username="hive",
         database="default"
     )
@@ -31,10 +31,10 @@ def job_get_tracked_skins(handler: object = OpenSkinHandler):
     print(cursor.fetchall())
 
 def job_update_tracked_skins(handler: object = OpenSkinHandler):
-    skins = handler#.get_tracked_skins # Get on that
+    skins = handler.get_tracked_skins()
     
     for skin in skins:
-        handler#.serialize #Serialize a card to Avro format 
+        handler.serialize(skin) #Serialize a skin to Avro format 
         print(f"Skin: {skin.name} price updated to: {skin.price}")
 
 async def main(instant: bool = False):
