@@ -1,7 +1,6 @@
 services:
   broker:
     image: apache/kafka:4.4.0
-    container_name: broker
     environment:
       KAFKA_NODE_ID: 1
       KAFKA_PROCESS_ROLES: broker,controller
@@ -55,9 +54,10 @@ services:
       - bash
       - -c
       - |
-        until hdfs dfs -mkdir -p /tmp /user/hive/warehouse; do sleep 3; done
+        until hdfs dfs -mkdir -p /tmp /user/hive/warehouse /ingestion/parquet; do sleep 3; done
         hdfs dfs -chmod 1777 /tmp
         hdfs dfs -chown -R hive /user/hive
+        hdfs dfs -chmod 777 /ingestion /ingestion/parquet
     volumes:
       - ./conf/core-site.xml:/opt/hadoop/etc/hadoop/core-site.xml:ro
       - ./conf/hdfs-site.xml:/opt/hadoop/etc/hadoop/hdfs-site.xml:ro
@@ -120,6 +120,25 @@ services:
     depends_on:
       hive-metastore:
         condition: service_healthy
+
+  hive-init:
+    image: apache/hive:4.2.1
+    tty: true
+    environment:
+      TERM: dumb
+      HADOOP_CLIENT_OPTS: "--enable-preview --enable-native-access=ALL-UNNAMED"
+    volumes:
+      - ./hive/init.sql:/init/init.sql:ro
+    entrypoint: ["/bin/bash", "-c"]
+    command:
+      - |
+        until beeline -u jdbc:hive2://hiveserver2:10000 -n hive -e 'SELECT 1'; do
+          echo "Waiting for HiveServer2..."
+          sleep 5
+        done
+        beeline -u jdbc:hive2://hiveserver2:10000 -n hive -e "$$(cat /init/init.sql)"
+    depends_on:
+      - hiveserver2
 
 # Avoids underscores in container DNS names, which Hive can't parse
 networks:

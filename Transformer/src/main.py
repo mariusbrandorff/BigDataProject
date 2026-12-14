@@ -1,13 +1,20 @@
-
 from argparse import ArgumentParser
-from threading import Thread
+from concurrent.futures import ThreadPoolExecutor, wait
+import logging
+import os
+import signal
+from threading import Event, Thread
 
+from logger import setup_logging
 from envdefault import EnvDefault
 from biquote import BiquoteTransformer
 from openskin import OpenSkinTransformer
 from tcgdex import TCGDexTransformer
 
 topic_format = "{TOPIC}_out"
+setup_logging(logging.WARN)
+logger = logging.getLogger(__name__)
+logger.setLevel(logging.INFO)
 
 def main():
     parser = ArgumentParser()
@@ -51,17 +58,35 @@ def main():
     open_skin = OpenSkinTransformer(args.openskin_topic, args.bootstrap_servers, args.hdfs_host)
     tcg_dex = TCGDexTransformer(args.tcgdex_topic, args.bootstrap_servers, args.hdfs_host)
 
-    threads = [
-        Thread(None, target=biquote.run),
-        Thread(None, target=open_skin.run),
-        Thread(None, target=tcg_dex.run)
-    ]
 
-    for thread in threads:
-        thread.start()
-    
-    for thread in threads:
-        thread.join()
+    stop = Event()
+    signal_count = 0
+
+    def request_stop(signum, frame):
+        nonlocal signal_count
+        signal_count += 1
+        if signal_count > 1:  # second Ctrl+C: quit right now
+            os._exit(128 + signum)
+        stop.set()
+
+    signal.signal(signal.SIGINT, request_stop)   # Ctrl+C
+    signal.signal(signal.SIGTERM, request_stop)  # docker stop, systemd, kill
+
+    def run_transformer(transformer):
+        try:
+            transformer.run(stop)
+        except Exception:
+            logger.exception(f"{transformer.topic_name} crashed, stopping the others")
+            stop.set()
+            raise
+
+    with ThreadPoolExecutor(3) as pool:
+        futures = [pool.submit(run_transformer, t) for t in (biquote, open_skin, tcg_dex)]
+        while wait(futures, timeout=0.5).not_done:  # stay responsive to signals
+            pass
+
+    for future in futures:
+        future.result()
 
 
 if __name__ == "__main__":

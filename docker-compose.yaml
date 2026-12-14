@@ -1,0 +1,38 @@
+include:
+  - TestingTools/docker-compose.yml
+services:
+  biquote:
+    build: ./Biquote/
+    environment:
+      - BOOTSTRAP_SERVER=broker:9092
+      - HIVE_HOST=hiveserver2:10000
+      - IN_TOPIC=biquote_in
+      - OUT_TOPIC=biquote_out
+    depends_on:
+      - broker
+      - hiveserver2
+      - hive-init
+
+
+  transformer:
+    build: ./Transformer/
+    environment:
+      - BOOTSTRAP_SERVERS=broker:9092
+      - HDFS_HOST=http://namenode:9870
+    depends_on:
+      - broker
+      - namenode
+
+
+  kafka-ui:
+    image: provectuslabs/kafka-ui
+    environment:
+      - DYNAMIC_CONFIG_ENABLED=true
+    ports:
+      - 8080:8080
+
+networks:
+  default:
+    name: devnet
+
+  

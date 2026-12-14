@@ -1,12 +1,14 @@
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import datetime
 import io
+import logging
 import pickle
 import json
-from time import sleep
-from typing import Literal, TypedDict
+from time import monotonic, sleep
+from typing import Generator, Literal, TypedDict
 import pyarrow
-from threading import Thread
+from threading import Event
 import fastavro
 from fastavro import parse_schema, schemaless_reader
 from fastavro.types import AvroMessage, Schema
@@ -16,11 +18,10 @@ from kafka.consumer.fetcher import ConsumerRecord
 from hdfs import InsecureClient as HDFSClient
 import hashlib
 
-from batcher import Batcher
 from helper import humanbytes
 
 @dataclass
-class SchemaContainer: #TODO: Better name
+class SchemaContainer:
     schema: Schema
     start: int
     end: int | None = None
@@ -37,137 +38,196 @@ class PrunedParquet(TypedDict):
 
 class ATransformer:
     """docstring for ATransformer."""
+    # region Constants & Variables
+    # Constants
+    hdfs_folder = "/ingestion"
 
-
+    # Variables
     in_topic: str
     bootstrap_servers: str
     hdfs_host: str
 
+    schemas: list[SchemaContainer] = []
+
+    # endregion
 
     def __init__(self, in_topic: str, bootstrap_servers: str, hdfs_host: str):
         self.in_topic = in_topic
         self.bootstrap_servers = bootstrap_servers
         self.hdfs_host = hdfs_host
+        self.schemas = []
+
+    # region Properties
+    _LOGGER: logging.Logger | None = None
+    @property
+    def LOGGER(self):
+        if self._LOGGER == None:
+            self._LOGGER = logging.getLogger(self.__class__.__name__)
+            self._LOGGER.setLevel(logging.INFO)
+        return self._LOGGER
 
 
     _kafka_consumer: KafkaConsumer | None = None
-
     @property
     def kafka_consumer(self) -> KafkaConsumer:
         if self._kafka_consumer == None:
             self._kafka_consumer = KafkaConsumer(
-                self.in_topic, bootstrap_servers=self.bootstrap_servers, auto_offset_reset="earliest"
+                self.in_topic,
+                bootstrap_servers=self.bootstrap_servers,
+                group_id=f"transformer-{self.topic_name}",
+                enable_auto_commit=False,
+                auto_offset_reset="earliest"
             )
         return self._kafka_consumer
 
-
-    hdfs_folder = "/ingestion"
     _hdfs: HDFSClient | None = None
-
     @property
     def hdfs(self) -> HDFSClient:
         if self._hdfs == None:
             self._hdfs = HDFSClient(self.hdfs_host, "root")
         return self._hdfs
 
-    def hdfs_path(self, intermediary: Literal['avro', 'parquet']):
-        """"Intermediary is 'avro' or 'parquet'"""""
-        return f"{self.hdfs_folder}/{intermediary}/topic={self.topic_name}/"
-
-    def setup_hdfs(self):
-        self.hdfs.makedirs(self.hdfs_path("avro"), 777)
-        self.hdfs.makedirs(self.hdfs_path("parquet"), 777)
-
     _topic_name: str | None = None
-
     @property
     def topic_name(self) -> str:
         if self._topic_name == None:
             self._topic_name = self.in_topic[:-4] # Remove _out
         return self._topic_name
-
-    schemas: list[SchemaContainer] = []
-
-
-    def run(self):
-        print(f"Starting {self.topic_name} transformer")
-        self.setup_hdfs()
-
-        msg: ConsumerRecord
-        batcher = Batcher(160, self.handle_message, 3000)
-
-        for msg in self.kafka_consumer:
-            if not isinstance(msg, ConsumerRecord):
-                print("Something wrong!?")
-                raise Exception(
-                    "Message from kafka wasn't the expected type: ConsumerRecord"
-                )
-            batcher.add(msg)
+    # endregion
 
 
-    def handle_message(self, messages: list[ConsumerRecord]):
+    # region Setup
+    def setup_hdfs(self):
+        self.hdfs.makedirs(self.hdfs_path("avro"), 777)
+        self.hdfs.makedirs(self.hdfs_path("parquet"), 777)
+        self.hdfs.makedirs(self.hdfs_path("schemas"), 777)
+
+
+
+    # endregion
+
+
+    def run(self, stop: Event):
+        self.LOGGER.info(f"Starting {self.topic_name} transformer")
+        try:
+            self.setup_hdfs()
+            self.load_schemas()
+            self.consume(stop)
+        finally:
+            if self._kafka_consumer is not None:
+                self._kafka_consumer.close(autocommit=False)
+            self.LOGGER.info(f"Stopped {self.topic_name} transformer")
+
+    def consume(self, stop: Event):
+        batch: list[ConsumerRecord] = []
+        deadline = 0.0
+
+        while not stop.is_set():
+            polled = self.kafka_consumer.poll(timeout_ms=500, max_records=160 - len(batch))
+            if polled and not batch:
+                deadline = monotonic() + 3
+            for records in polled.values():
+                batch.extend(records)
+
+            if batch and (len(batch) >= 160 or monotonic() >= deadline):
+                self.handle_messages(batch)
+                batch = []
+
+        if batch:  # flush what's left on a clean stop
+            self.handle_messages(batch)
+
+
+    def handle_messages(self, messages: list[ConsumerRecord]):
         """Handles types and conversions, saves avro and transforms avro to parquet"""
         messages = sorted(messages, key=lambda m: m.timestamp)
-        print(f"Handling {len(messages)} messages at once for {self.topic_name}")
+
+        self.LOGGER.info(f"Handling {len(messages)} messages at once for {self.topic_name}")
+
         data: dict[SchemaContainer, list[AvroMessage]] = {}
         for msg in messages:
-            if (isinstance(msg.value, bytes)):
-                first_byte = msg.value[:1]
-                # print(first_byte)
-                if first_byte == b"\x01": # Schema
-                    # TODO: if two threads have a new shcema at the same time, how to handle?
-                    new_schema = SchemaContainer(parse_schema(json.loads(msg.value[1:].decode("utf-8"))), msg.timestamp)
-                    if (len(self.schemas) > 0):
-                        last_schema = self.schemas[-1]
-                        last_schema.end = new_schema.start
-                    self.schemas.append(new_schema)
-                    continue
-                retries = 1
-                while len(self.schemas) == 0:
-                    sleep(1 * retries)
-                    retries += 1
+            if (not isinstance(msg.value, bytes)):
+                raise Exception("Message received wasn't in bytes")
+            
+            first_byte = msg.value[:1]
+            if first_byte == b"\x01": # Schema
+                self.handle_schema(msg)
+                continue
 
-                    if retries >= 5: break
-                if len(self.schemas) == 0:
-                    raise Exception("No schema provided before attempting to receive message")
+            retries = 1
+            while len(self.schemas) == 0:
+                sleep(1 * retries)
+                retries += 1
+                if retries >= 5: break
 
-                bytes_reader = io.BytesIO(msg.value[1:])
+            if len(self.schemas) == 0:
+                raise Exception("No schema provided before attempting to receive message")
 
-                # print(self.schemas)
-                current_schema = next(
-                    (
-                        sc for sc in self.schemas
-                        if sc.start <= msg.timestamp and (sc.end is None or msg.timestamp < sc.end)
-                    ),
-                    None,
-                )
-                if current_schema is None:
-                    raise ValueError(
-                        f"No schema covers timestamp {msg.timestamp} (offset {msg.offset})"
-                    )
-                if current_schema not in data.keys():
-                    data[current_schema] = []
-                data[current_schema].append(schemaless_reader(bytes_reader, current_schema.schema))
+            avro_msg, schema = self.handle_message(msg)
+            
+            if schema not in data.keys():
+                data[schema] = []
+            data[schema].append(avro_msg)
 
-        avro_thread = Thread(None, target=self.save_avro, args=(data,))
-        parquet_thread = Thread(None, target=self.save_parquet, args=(data,))
+        with ThreadPoolExecutor(2) as pool:
+            futures = [pool.submit(self.save_avro, data), pool.submit(self.save_parquet, data)] # type: ignore
+            for future in futures:
+                future.result()  # re-raises exceptions
 
-        avro_thread.start()
-        parquet_thread.start()
+        self.kafka_consumer.commit()
 
-        avro_thread.join()
-        parquet_thread.join()
 
+    def handle_schema(self, msg: ConsumerRecord):
+        raw = json.loads(msg.value[1:].decode("utf-8"))
+        
+        self.hdfs.write(f"{self.hdfs_path('schemas')}/{msg.timestamp}.json", json.dumps(raw).encode(), True)
+
+        self.add_schema(raw, msg.timestamp)
+
+    def load_schemas(self):
+        files: list[str] = self.hdfs.list(self.hdfs_path('schemas')) # type: ignore
+        self.LOGGER.info(f"Found {len(files)} schemas to load")
+        for name in sorted(files, key=lambda n: int(n.split(".")[0])):
+            with self.hdfs.read(f"{self.hdfs_path('schemas')}/{name}", encoding="utf-8") as f:
+                if (isinstance(f, Generator)): raise Exception()
+
+                self.add_schema(json.loads(f.read()), int(name.split(".")[0]))
+        self.LOGGER.info(f"{len(self.schemas)} schemas loaded")
+                
+    def add_schema(self, raw: dict, time: int):
+        new_schema = SchemaContainer(parse_schema(raw), time)
+        if (len(self.schemas) > 0):
+            last_schema = self.schemas[-1]
+            last_schema.end = new_schema.start
+
+        self.schemas.append(new_schema)
+        
+
+    def handle_message(self, msg: ConsumerRecord) -> tuple[AvroMessage, SchemaContainer]:
+        bytes_reader = io.BytesIO(msg.value[1:])
+
+        current_schema = next(
+            (
+                sc for sc in self.schemas
+                if sc.start <= msg.timestamp and (sc.end is None or msg.timestamp < sc.end)
+            ),
+            None,
+        )
+        if current_schema is None:
+            raise ValueError(
+                f"No schema covers timestamp {msg.timestamp} (offset {msg.offset})"
+            )
+        
+        avro_msg = schemaless_reader(bytes_reader, current_schema.schema)
+
+        return avro_msg, current_schema
+
+    # region Avro
 
     def avro_name(self, value: list[dict]) -> str:
         file_hash = hashlib.sha256(pickle.dumps(value)).hexdigest()
         return f"{file_hash}.avro"
 
     def save_avro(self, value: dict[SchemaContainer, list[AvroMessage]]):
-        # if isinstance(value, Dict):
-        #     name = self.avro_name(value)
-        #     print(name)
-        #     # self.hdfs.write(f"/ingestion/avro/{self.topic_name}/{name}", data=value)
         if isinstance(value, dict):
             for schema, v in value.items():
                 buf = io.BytesIO()
@@ -175,6 +235,8 @@ class ATransformer:
                 filename = f"{self.hdfs_folder}/avro/topic={self.topic_name}/{self.avro_name(v)}" # type: ignore
                 self.hdfs.write(filename, buf.getvalue(), overwrite=False, permission=777)
                 
+    # endregion
+    # region Parquet
 
     def parquet_name(self, value: list[PrunedParquet]):
         file_hash = hashlib.sha256(pickle.dumps(value)).hexdigest()
@@ -199,7 +261,15 @@ class ATransformer:
 
                 buf = io.BytesIO()
                 parquet.write_table(table, buf) # Write to memory
-                print(f"Writing file {humanbytes(buf.getbuffer().nbytes)}")
+                self.LOGGER.info(f"Writing file {humanbytes(buf.getbuffer().nbytes)}")
 
                 self.hdfs.write(filename, buf.getvalue(), overwrite=True, permission=777)
 
+    # endregion
+
+
+    def hdfs_path(self, intermediary: Literal['avro', 'parquet', 'schemas']):
+        """"Intermediary is 'avro' or 'parquet'"""""
+        return f"{self.hdfs_folder}/{intermediary}/topic={self.topic_name}/"
+
+    
