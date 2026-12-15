@@ -35,8 +35,10 @@ docker run -d \
 Result: Kafka container is running on port 9092 
 
 2. Start OpenskinHandler
+`cd OpenSkin`
+
 ```
-python OpenSkin/src/main.py \
+python src/main.py \
   -b localhost:9092 \
   -i openskin_in \
   -o openskin_out
