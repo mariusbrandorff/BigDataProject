@@ -57,12 +57,19 @@ class OpenSkinHandler:
     def schema(self) -> avro.schema.Schema:
         """Returns the avro schema. If any changes have been made since last return, it loads the new schema."""
         if self._schema is None:
-            schema_str = open("openskinSchema.avsc").read()
+            schema_path = Path(__file__).parent.parent / "openskinSchema.avsc"
+            schema_str = schema_path.read_text(encoding=("utf-8"))
+            #schema_str = open("openskinSchema.avsc").read()
+           
             self._schema = avro.schema.parse(schema_str)
-            self.kafka_producer.send(
+            
+            future = self.kafka_producer.send(
                 self.out_topic, 
                 NEW_SCHEMA + schema_str.encode("utf-8")
             )
+            future.get(timeout=10)
+
+            print("Openskin Avro schema was sent")
 
         return self._schema
 
