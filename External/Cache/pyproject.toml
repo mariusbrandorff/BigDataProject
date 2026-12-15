@@ -1,0 +1,19 @@
+[project]
+name = "bigdata-cacher"
+version = "0.1.0"
+description = ""
+readme = "README.md"
+requires-python = ">=3.13"
+dependencies = [
+    "sqlalchemy>=2.1.10",
+	"psycopg2-binary>=2.9.13",
+	"alembic>=1.20.1",
+	"apscheduler>=3.11.3",
+	"pyhive[hive_pure_sasl]>=0.7.0",
+	"python_dateutil>=4.0.0",
+]
+
+[dependency-groups]
+dev = [
+  "aiosqlite>=0.22.1"
+]

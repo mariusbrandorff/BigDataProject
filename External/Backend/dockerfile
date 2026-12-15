@@ -1,0 +1,4 @@
+FROM python
+
+COPY ../Shared ./Shared
+RUN pip install -e ./Shared
