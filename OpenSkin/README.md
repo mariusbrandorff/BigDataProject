@@ -8,12 +8,62 @@ b { color: Blue}
 ## To run
 
 To run this the Kafka image must be running:\
-`docker run -d --name kafka -p 9092:9092 apache/kafka:4.4.0`
+```
+docker run -d --name kafka -p 9092:9092 apache/kafka:4.4.0
+```
 
 Without this Kafka will not work
 
 Command, beause someone keep forgetting how to do this and it's so much easier to just copy from here:\
-`python OpenSkin/src/main.py -b localhost:9092 -i openskin_in -o openskin_out`
+```
+python OpenSkin/src/main.py -b localhost:9092 -i openskin_in -o openskin_out
+```
+
+
+
+## Testing: OpenSkinHandler publishing Avro messages to Kafka
+For this test, the following item has been used: AK-47 | Crane Flight (Field-Tested)
+(4 Terminals have been used høhø)
+
+1. Start Kafka 
+```
+docker run -d \
+  --name kafka \
+  -p 9092:9092 \
+  apache/kafka:4.4.0
+```
+Result: Kafka container is running on port 9092 
+
+2. Start OpenskinHandler
+```
+python OpenSkin/src/main.py \
+  -b localhost:9092 \
+  -i openskin_in \
+  -o openskin_out
+```
+Keep this terminal running :3
+
+3. Send the skin to Kafka
+New terminal
+```
+docker exec -it kafka \
+  /opt/kafka/bin/kafka-console-producer.sh \
+  --bootstrap-server localhost:9092 \
+  --topic openskin_in
+```
+Expected output: **Received new skin: AK-47 | Crane Flight (Field-Tested)**
+
+4. Check whether the output topic revieved the skin
+On new terminal: 
+```
+docker exec -it kafka \
+  /opt/kafka/bin/kafka-console-consumer.sh \
+  --bootstrap-server localhost:9092 \
+  --topic openskin_out \
+  --from-beginning \
+  --max-messages 1
+````
+Yay, hopefully the skin was sent, and ur Avro message arrived :P
 
 # ToDo
 - Make it compatible with the config when it's done. We don't want all data so we have to update that too

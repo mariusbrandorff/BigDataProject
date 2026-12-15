@@ -13,6 +13,7 @@ import avro.io
 import io
 
 from datetime import datetime, timezone
+from pathlib import Path
 
 class OpenSkinHandler:
     
@@ -32,12 +33,6 @@ class OpenSkinHandler:
         self.retrieve_thread: threading.Thread | None = None
         self._kafka_producer: KafkaProducer | None = None
         self._schema : avro.schema.Schema | None = None
-
-        # Might delete
-        """
-        with open("openskinSchema.avsc", "r") as schema_file:
-            self.schema = avro.schema.parse(schema_file.read())
-        """
 
     @property
     def kafka_consumer(self) -> KafkaConsumer:
@@ -59,7 +54,11 @@ class OpenSkinHandler:
     def schema(self) -> avro.schema.Schema:
         """Returns the avro schema. If any changes have been made since last return, it loads the new schema."""
         if self._schema is None:
-            self._schema = avro.schema.parse(open("openskinSchema.avsc").read())
+            schema_path = Path(__file__).parent / "openskinSchema.avsc"
+
+            with schema_path.open("r", encoding="utf-8") as file:
+                self._schema = avro.schema.parse(file.read())
+        
         return self._schema
 
     @property
@@ -86,13 +85,7 @@ class OpenSkinHandler:
         writer = avro.io.DatumWriter(self.schema)
         bytes_writer = io.BytesIO()
         encoder = avro.io.BinaryEncoder(bytes_writer)
-        """writer.write({ # more data?
-            "id": skin.id,
-            "name": skin.name,
-            "item": skin.item,
-            "observed_at": datetime.now(timezone.utc),
-            "openskin": skin.retrieve_skins() #hmmmmm
-        }, encoder)"""
+
         writer.write(to_avro_skin(skin), encoder)
 
         return bytes_writer.getvalue()
@@ -107,7 +100,11 @@ class OpenSkinHandler:
 
             if skin not in self.skins:
                 print(f"Recieved new skin: {skin}")
-                self.process_skin(skin)
+
+                try:
+                    self.process_skin(skin)
+                except Exception as e:
+                    print(f"Error processing skin: {skin}: {e}")
 
     # Register new Skin IDs in self.skins
     def process_skin(self, skin_id: str):
@@ -124,9 +121,12 @@ class OpenSkinHandler:
 
         data = self.serialize(skin)
 
-        future = self.kafka_producer.send(self.out_topic, value = data, key = skin) #Skin ID??
+        future = self.kafka_producer.send(
+            self.out_topic, 
+            value = data, 
+            key = skin.item.encode("utf-8")) 
         future.get(timeout=10)                    
-        self.skins.add(skin_id) # Skin ID??
+        self.skins.add(skin_id) 
 
         return skin
 
@@ -136,17 +136,17 @@ class OpenSkinHandler:
             if self.skins:
                 try:
                     skins = get_skins(list(self.skins))
-                    for skin in skins:
-                        skin_data = to_avro_skin(skin)
-                        
-                        writer = avro.io.DatumWriter(self.schema)
-                        bytes_writer = io.BytesIO()
-                        encoder = avro.io.BinaryEncoder(bytes_writer)
-                        
-                        writer.write(skin_data, encoder)
-                        avro_bytes = bytes_writer.getvalue()
 
-                        self.kafka_producer.send(self.out_topic, value=avro_bytes)                     
+                    for skin in skins:
+                        avro_bytes = self.serialize(skin)
+
+                        self.kafka_producer.send(
+                            self.out_topic, 
+                            value=avro_bytes, 
+                            key=skin.item.encode("utf-8"))    
+
+                    self.kafka_producer.flush()   
+                    
                 except Exception as e:
                     print(f"Error fecthing from OpenSkin: {e}")
 
