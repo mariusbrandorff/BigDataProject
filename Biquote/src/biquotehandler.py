@@ -2,7 +2,9 @@ import asyncio
 from datetime import datetime
 import io
 import logging
+from syslog import LOG_INFO
 import threading
+import time
 
 import avro
 import avro.schema
@@ -13,11 +15,16 @@ from signalrcore.aio.aio_hub_connection_builder import (
     AIOBaseHubConnection,
     AIOHubConnectionBuilder,
 )
+from sqlalchemy import create_engine
+from sqlalchemy.orm import Session, sessionmaker
 
+from hive import AnalyticsEvent
 from models import json_to_tick, to_avro_tick
 
 NEW_MSG = b"\x00"
 NEW_SCHEMA = b"\x01"
+
+logger = logging.getLogger(__name__)
 
 class BiquoteHandler:
 
@@ -30,14 +37,15 @@ class BiquoteHandler:
     in_topic: str
     out_topic: str
     bootstrap_servers: str
+    hive_host: str
 
     """docstring for BiquoteHandler."""
 
-    def __init__(self, in_topic: str, out_topic: str, bootstrap_servers: str):
+    def __init__(self, in_topic: str, out_topic: str, bootstrap_servers: str, hive_host: str):
         self.conn = (
             AIOHubConnectionBuilder()
             .with_url("https://biquote.io/hubs/tick", options={"verify_ssl": False})
-            .configure_logging(logging.DEBUG)
+            .configure_logging(logging.WARNING)
             .build()
         )
 
@@ -49,6 +57,7 @@ class BiquoteHandler:
         self.in_topic = in_topic
         self.out_topic = out_topic
         self.bootstrap_servers = bootstrap_servers
+        self.hive_host = hive_host
 
     # Init extras
     ## Kafka
@@ -95,10 +104,31 @@ class BiquoteHandler:
     async def start(self):
         await self.conn.start()
 
-        # TODO: Load all already tracked symbols
+        logger.info("Loading symbols")
+        start = time.time()
+        await self.load_symbols()
+        logger.info(f"Loading {len(self.symbols)} symbols took {time.time() - start:.2f}s")
 
         self.kafka_thread = threading.Thread(None, self.kafka_listen, daemon=True)
         self.kafka_thread.start()
+
+    async def load_symbols(self):
+        session: Session | None = None
+        retries = 0
+        while (session == None):
+            try:
+                engine = create_engine(f'hive://{self.hive_host}/analytics')
+                factory = sessionmaker(bind=engine)
+                session = factory()
+            except Exception as e:
+                if retries < 3:
+                    logger.warning("Failed to connect to hive, retrying in 5 seconds")
+                    await asyncio.sleep(5)
+                    continue
+                logger.error("Failed to connect to hive after 3 retries")
+                raise e
+        instances = session.query(AnalyticsEvent)
+        await self.new_symbol([i.id for i in instances])
 
     # Signal
     def on_open(self):
@@ -146,14 +176,19 @@ class BiquoteHandler:
                     None, asyncio.run(self.new_symbol(symbol)), daemon=True
                 ).start()
 
-    async def new_symbol(self, symbol: str) -> None:
+    async def new_symbol(self, symbol: str | list[str]) -> None:
         """Append the new symbol to existing subscription list
         and subscribe through biquote websocket"""
-        self.symbols.add(symbol)
-        print("New symbols:", self.symbols)
+        old_symbols = self.symbols.copy()
+
+        if (isinstance(symbol, str)): self.symbols.add(symbol)
+        else: self.symbols.update(symbol)
+
+        new_symbols = self.symbols.difference(old_symbols)
+        print("New symbols:", new_symbols)
+
         if self.conn_open:
-            symbols = [symbol]
-            await self.conn.invoke("Subscribe", [symbols])
+            await self.conn.invoke("Subscribe", [[*new_symbols],])
         else:
             logging.warning(
                 "Symbol added whilst connection not open, not invoking subscribe"
