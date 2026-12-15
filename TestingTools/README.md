@@ -42,7 +42,8 @@ python ./main.py -i ${IN_TOPIC} -o ${OUT_TOPIC}
 ???
 
 
-# New Docker compose
+# New Docker compose¨
+If the `lib` folder is already there with the `postgresql.jar`, delete it and run this:
 ```
 mkdir lib
 ```

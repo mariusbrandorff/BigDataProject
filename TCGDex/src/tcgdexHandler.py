@@ -12,6 +12,9 @@ from datetime import datetime, timezone
 from kafka import KafkaConsumer, KafkaProducer
 from tcgdexsdk import TCGdex
 
+NEW_MSG = b"\x00"
+NEW_SCHEMA = b"\x01"
+
 class TCGDexHandler:
     def __init__(self, in_topic: str, out_topic: str, bootstrap_servers: str):
         self.kafka_thread: threading.Thread | None = None
@@ -46,6 +49,15 @@ class TCGDexHandler:
         """Returns the avro schema. If any changes have been made since last return, it loads the new schema."""
         if self._schema is None:
             self._schema = avro.schema.parse(open("pokemonSchema.avsc").read())
+
+            future = self.kafka_producer.send(
+                self.out_topic, 
+                NEW_SCHEMA + schema_str.encode("utf-8")
+            )
+            future.get(timeout=10)
+
+            print("Openskin Avro schema was sent")
+        
         return self._schema
 
     @property
@@ -82,8 +94,7 @@ class TCGDexHandler:
                     },
                     "tcgplayer": self.get_card_price(card.id),
                 }, encoder)
-        raw_bytes = bytes_writer.getvalue()
-        return bytes_writer.getvalue()
+        return NEW_MSG + bytes_writer.getvalue()
 
     def get_card_price(self, card_id: str) -> dict | None:
         """Fetch the price of a card from the TCGdex API."""
