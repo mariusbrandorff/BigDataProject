@@ -2,6 +2,7 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import datetime
 import io
+from itertools import groupby
 import logging
 import pickle
 import json
@@ -13,7 +14,7 @@ import fastavro
 from fastavro import parse_schema, schemaless_reader
 from fastavro.types import AvroMessage, Schema
 from pyarrow import parquet
-from kafka import KafkaConsumer
+from kafka import KafkaConsumer, KafkaProducer
 from kafka.consumer.fetcher import ConsumerRecord
 from hdfs import InsecureClient as HDFSClient
 import hashlib
@@ -79,6 +80,14 @@ class ATransformer:
                 auto_offset_reset="earliest"
             )
         return self._kafka_consumer
+
+    _kafka_producer: KafkaProducer | None = None
+    
+    @property
+    def kafka_producer(self) -> KafkaProducer:
+        if self._kafka_producer == None:
+            self._kafka_producer = KafkaProducer(bootstrap_servers=self.bootstrap_servers)
+        return self._kafka_producer
 
     _hdfs: HDFSClient | None = None
     @property
@@ -256,15 +265,19 @@ class ATransformer:
         for schema_c, v in value.items():
             for source, v in self.group_parquet(v).items():
                 pruned_v = [self.prune_parquet(_v) for _v in v]
-                table = pyarrow.Table.from_pylist(pruned_v)
-                filename = f"{self.hdfs_folder}/parquet/topic={self.topic_name}/source={source}/{self.parquet_name(pruned_v)}"
+                
+                for date, day_v in groupby(pruned_v, key=lambda x: x["timestamp"].date()):
+                    day_v = list(day_v)
+                
+                    table = pyarrow.Table.from_pylist(day_v)
+                    filename = f"{self.hdfs_folder}/parquet/topic={self.topic_name}/source={source}/dt={date}/{self.parquet_name(day_v)}"
 
-                buf = io.BytesIO()
-                parquet.write_table(table, buf) # Write to memory
-                self.LOGGER.info(f"Writing file {humanbytes(buf.getbuffer().nbytes)}")
+                    buf = io.BytesIO()
+                    parquet.write_table(table, buf) # Write to memory
+                    self.LOGGER.info(f"Writing file {humanbytes(buf.getbuffer().nbytes)}")
 
-                self.hdfs.write(filename, buf.getvalue(), overwrite=True, permission=777)
-
+                    self.hdfs.write(filename, buf.getvalue(), overwrite=True, permission=777)
+                    self.kafka_producer.send(f"{self.topic_name}_out_parquet", buf.getvalue())
     # endregion
 
 
