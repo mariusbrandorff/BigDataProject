@@ -6,6 +6,7 @@ import avro
 import avro.io
 import avro.schema
 from datetime import datetime, timezone
+from pathlib import Path
 
 #kafka imports
 
@@ -48,7 +49,11 @@ class TCGDexHandler:
     def schema(self) -> avro.schema.Schema:
         """Returns the avro schema. If any changes have been made since last return, it loads the new schema."""
         if self._schema is None:
-            self._schema = avro.schema.parse(open("pokemonSchema.avsc").read())
+            schema_path = Path(__file__).parent / "pokemonSchema.avsc"
+            schema_str = schema_path.read_text(encoding=("uft-8"))
+
+            #self._schema = avro.schema.parse(open("pokemonSchema.avsc").read())
+            self._schema = avro.schema.parse(schema_str)
 
             future = self.kafka_producer.send(
                 self.out_topic, 
@@ -56,7 +61,7 @@ class TCGDexHandler:
             )
             future.get(timeout=10)
 
-            print("Openskin Avro schema was sent")
+            print("TCGdex Avro schema was sent")
         
         return self._schema
 

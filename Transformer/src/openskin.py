@@ -1,3 +1,4 @@
+from datetime import datetime, timezone
 from atransformer import ATransformer, PrunedParquet
 
 class OpenSkinTransformer(ATransformer):
@@ -11,5 +12,24 @@ class OpenSkinTransformer(ATransformer):
         return {"openskin": v}
 
     def prune_parquet(self, v: dict) -> PrunedParquet:
-        v['id'] = v['item']
-        return super().prune_parquet(v)
+        updated_at = v['updated_at']
+
+        if isinstance(updated_at, (int, float)):
+            updated_at = datetime.fromtimestamp(
+                updated_at / 1000,
+                tz=timezone.utc
+            ) 
+        elif isinstance(updated_at, (str)):
+                    updated_at = datetime.fromisoformat(
+                        updated_at.replace("Z", "+00:00")
+            ) 
+
+        return {
+           "id": v["item"],
+           "icon_url": v["icon_url"],
+           "prices": v["prices"],
+           "links": v["links"],
+           "lowest_ask": v["lowest_ask"],
+           "timestamp": updated_at,
+        }
+        #return super().prune_parquet(v)

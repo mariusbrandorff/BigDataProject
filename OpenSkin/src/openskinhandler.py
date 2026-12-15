@@ -59,13 +59,12 @@ class OpenSkinHandler:
         if self._schema is None:
             schema_path = Path(__file__).parent.parent / "openskinSchema.avsc"
             schema_str = schema_path.read_text(encoding=("utf-8"))
-            #schema_str = open("openskinSchema.avsc").read()
-           
             self._schema = avro.schema.parse(schema_str)
             
             future = self.kafka_producer.send(
                 self.out_topic, 
-                NEW_SCHEMA + schema_str.encode("utf-8")
+                partition=0,
+                value=NEW_SCHEMA + schema_str.encode("utf-8")
             )
             future.get(timeout=10)
 
@@ -135,6 +134,7 @@ class OpenSkinHandler:
 
         future = self.kafka_producer.send(
             self.out_topic, 
+            partition=0,
             value = data, 
             key = skin.item.encode("utf-8")) 
         future.get(timeout=10)                    
@@ -154,6 +154,7 @@ class OpenSkinHandler:
 
                         self.kafka_producer.send(
                             self.out_topic, 
+                            partition=0,
                             value=avro_bytes, 
                             key=skin.item.encode("utf-8"))    
 
