@@ -39,3 +39,9 @@ python ./main.py -i ${IN_TOPIC} -o ${OUT_TOPIC}
 
 ### Enjoy
 ???
+
+
+# New Docker compose
+mkdir lib
+curl -fL -o lib/postgresql.jar https://jdbc.postgresql.org/download/postgresql-42.7.4.jar
+docker compose up -d
