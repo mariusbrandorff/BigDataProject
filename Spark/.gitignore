@@ -1,6 +1,6 @@
 venv/
 .venv/
-
+metastore_db/
 src/infrastructure/metastore_db/
 
 pycache/
