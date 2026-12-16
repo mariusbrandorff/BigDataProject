@@ -37,6 +37,15 @@ class PrunedParquet(TypedDict):
     low: float
     timestamp: datetime
 
+# Pyarrow schema
+PrunedParquetSchema: pyarrow.Schema = pyarrow.schema([
+    pyarrow.field("id", pyarrow.string()),
+    pyarrow.field("bid", pyarrow.float64()),
+    pyarrow.field("high", pyarrow.float64()),
+    pyarrow.field("low", pyarrow.float64()),
+    pyarrow.field("timestamp", pyarrow.timestamp("us")),
+])
+
 class ATransformer:
     """docstring for ATransformer."""
     # region Constants & Variables
@@ -269,7 +278,7 @@ class ATransformer:
                 for date, day_v in groupby(pruned_v, key=lambda x: x["timestamp"].date()):
                     day_v = list(day_v)
                 
-                    table = pyarrow.Table.from_pylist(day_v)
+                    table = pyarrow.Table.from_pylist(day_v, schema=PrunedParquetSchema)
                     filename = f"{self.hdfs_folder}/parquet/topic={self.topic_name}/source={source}/dt={date}/{self.parquet_name(day_v)}"
 
                     buf = io.BytesIO()
