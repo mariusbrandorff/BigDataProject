@@ -15,9 +15,9 @@ from litestar.params import FromPath, FromQuery, JSONBody
 from litestar.status_codes import HTTP_409_CONFLICT
 from litestar.plugins.sqlalchemy import SQLAlchemySerializationPlugin
 
-from controllers.biquote_controller import BiquoteController, get
-from controllers.openskin_controller import OpenskinController, get
-from controllers.tcgdex_controller import TCGDexController, get
+from src.controllers.biquote_controller import BiquoteController, get
+from src.controllers.openskin_controller import OpenskinController, get
+from src.controllers.tcgdex_controller import TCGDexController, get
 
 class Base(DeclarativeBase): ...
 
@@ -30,7 +30,7 @@ async def root() -> dict[str, str]:
 async def db_connection(app: Litestar) -> AsyncGenerator[None, None]:
     engine = getattr(app.state, "engine", None)
     if engine is None:
-        engine = create_async_engine("sqlite+aiosqlite:///test.sqlite", echo=True)
+        engine = create_async_engine("postgresql+asyncpg://postgres:postgres@localhost:5432/analytics", echo=True)
         app.state.engine = engine
 
     async with engine.begin() as conn:
