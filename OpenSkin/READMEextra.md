@@ -3,10 +3,8 @@ Additional notes for myself (anya), because I might forget all this tmr! :3
 So this for testing of whether the:
 ### OpenSkin pipeline works with HDFS:
 
-1. Start services in **TestingTools**
+1. Start services in Docker Compose **From Project root**
 ```
-cd TestingTools
-
 docker compose up -d --build
 docker compose ps
 ```
@@ -30,7 +28,7 @@ python src/main.py \
 Another terminal, send a skin (this example used AK-47 Crane Flight)
 
 ```
-docker exec -it testingtools-broker-1 \
+docker exec -it bigdataproject-broker-1 \
   /opt/kafka/bin/kafka-console-producer.sh \
   --bootstrap-server localhost:9092 \
   --topic openskin_in
@@ -39,7 +37,7 @@ docker exec -it testingtools-broker-1 \
 
 4. Check the Kafka Output
 ```
-docker exec testingtools-broker-1 \
+docker exec bigdataproject-broker-1 \
   /opt/kafka/bin/kafka-console-consumer.sh \
   --bootstrap-server localhost:9092 \
   --topic openskin_out \
@@ -50,8 +48,6 @@ Should see the sent skin as an Avro schema message followed with skin data
 5. Check Transformer logs
 
 ```
-cd TestingTools 
-
 docker compose logs --since=5m transformer
 ```
 Should see someting like

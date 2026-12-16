@@ -141,23 +141,6 @@ services:
     depends_on:
       - hiveserver2
 
-  transformer:
-    build:
-      context: ../Transformer
-      dockerfile: Dockerfile
-    command: 
-      - --openskin-topic
-      - openskin_out
-      - --bootstrap-servers
-      - broker:29092
-      - --hdfs-host
-      - http://namenode:9870
-    depends_on:
-      - broker
-      - namenode
-      - datanode
-    networks:
-      - default
 
 # Avoids underscores in container DNS names, which Hive can't parse
 networks:
