@@ -1,10 +1,11 @@
 from pyspark.sql import SparkSession
 
-def fetch_assets(spark: SparkSession, asset_id):
+
+#TODO: make it fetch one day at a time
+def fetch_assets(spark: SparkSession):
     assets = spark.sql(f"""
                        SELECT id, timestamp, low, high, bid
                        FROM analytics.events
-                       WHERE id = '{asset_id}'
                        ORDER BY timestamp
                        """)
     
