@@ -14,9 +14,9 @@ const links = [[{
     open.value = false
   }
 }, {
-  label: 'Customers',
-  icon: 'i-lucide-users',
-  to: '/customers',
+  label: 'Collection',
+  icon: 'i-lucide-layout-grid-plus',
+  to: '/collection',
   onSelect: () => {
     open.value = false
   }

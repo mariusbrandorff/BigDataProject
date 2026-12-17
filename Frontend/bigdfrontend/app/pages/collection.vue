@@ -1,0 +1,349 @@
+<script setup lang="ts">
+import type { TableColumn } from '@nuxt/ui'
+import { upperFirst } from 'scule'
+import { 
+  getPaginationRowModel, 
+  type Row 
+} from '@tanstack/table-core'
+
+import type { Holding, HoldingType } from '~/types'
+
+const UButton = resolveComponent('UButton')
+const UBadge = resolveComponent('UBadge')
+const UDropdownMenu = resolveComponent('UDropdownMenu')
+const UCheckbox = resolveComponent('UCheckbox')
+
+const toast = useToast()
+const table = useTemplateRef('table')
+
+const columnFilters = ref([{
+  id: 'name',
+  value: ''
+}])
+
+const columnVisibility = ref({})
+const rowSelection = ref({})
+const pagination = ref({
+  pageIndex: 0,
+  pageSize: 10
+})
+
+const { data, status } = await useFetch<Holding[]>('/api/holdings', {
+  lazy: true,
+  default: () => []
+})
+
+const search = computed({
+  get: (): string => {
+    return (
+      table.value?.tableApi
+        ?.getColumn('name')
+        ?.getFilterValue() as string
+    ) || ''
+  },
+  set: (value: string) => {
+    table.value?.tableApi
+      ?.getColumn('name')
+      ?.setFilterValue(value || undefined)
+  }
+})
+
+const typeFilter = ref<'all' | HoldingType>('all')
+
+watch(typeFilter, (value) => {
+  const column = table.value?.tableApi?.getColumn('type')
+
+  if (!column) return
+
+  column.setFilterValue(
+    value === 'all' ? undefined : value
+  )
+}, { immediate: true}) 
+
+const typeLabels: Record<HoldingType, string> = {
+  cs: 'Counter-Strike',
+  pokemon: 'Pokémon',
+  stock: 'Stocks'
+}
+
+const typeColors: Record<HoldingType, 'info' | 'warning' | 'success'> = {
+  cs: 'info',
+  pokemon: 'warning',
+  stock: 'success'
+}
+
+function getRowItems(row: Row<Holding>) {
+  return [
+    {
+      type: 'label',
+      label: 'Holding actions'
+    },
+    {
+      label: 'Copy holding ID',
+      icon: 'i-lucide-copy',
+      onSelect() {
+        navigator.clipboard.writeText(row.original.id.toString())
+        
+        toast.add({
+          title: 'Copied to clipboard',
+          description: 'Holding ID copied to clipboard'
+        })
+      }
+    },
+    {
+      label: 'View price history',
+      icon: 'i-lucide-chart-line',
+      onSelect() {
+        navigateTo(`/assets/${row.original.id}/history`)
+      }
+    },
+    {
+      type: 'separator'
+    },
+    {
+      label: 'Delete holding',
+      icon: 'i-lucide-trash',
+      color: 'error' as const,
+      onSelect() {
+        toast.add({
+          title: 'Delete not implemented',
+          description: 'Deletion will be available once API is connected'
+        })
+      }
+    }
+  ]
+}
+
+const columns: TableColumn<Holding>[] = [
+  {
+    id: 'select',
+    header: ({ table }) =>
+      h(UCheckbox, {
+        'modelValue': table.getIsSomePageRowsSelected()
+          ? 'indeterminate'
+          : table.getIsAllPageRowsSelected(),
+        'onUpdate:modelValue': (value: boolean | 'indeterminate') =>
+          table.toggleAllPageRowsSelected(!!value),
+        'ariaLabel': 'Select all'
+      }),
+    cell: ({ row }) =>
+      h(UCheckbox, {
+        'modelValue': row.getIsSelected(),
+        'onUpdate:modelValue': (value: boolean | 'indeterminate') => 
+        row.toggleSelected(!!value),
+        'ariaLabel': 'Select row'
+      })
+  },
+  {
+    accessorKey: 'name',
+    header: 'Holding',
+    cell: ({ row }) => {
+      return h('div', { class: 'flex flex-col gap-1' }, [
+        h('p', { class: 'font-medium text-highlighted' }, row.original.name),
+        h('p', { class: 'text-sm text-muted' }, row.original.id)
+      ])
+    }
+  },
+  {
+    accessorKey: 'type',
+    header: 'Category',
+    filterFn: 'equals',
+    cell: ({ row }) => {
+      return h(UBadge, {
+        color: typeColors[row.original.type],
+        variant: 'subtle'
+      }, () => typeLabels[row.original.type])
+    }
+  },
+
+  {
+    id: 'actions',
+    cell: ({ row }) => {
+      return h(
+        'div',
+        { class: 'text-right' },
+        h(
+          UDropdownMenu,
+          {
+            content: {
+              align: 'end'
+            },
+            items: getRowItems(row)
+          },
+          () =>
+            h(UButton, {
+              icon: 'i-lucide-ellipsis-vertical',
+              color: 'neutral',
+              variant: 'ghost',
+              class: 'ml-auto'
+            })
+        )
+      )
+    }
+  }
+]
+
+const totalHoldings = computed(() => data.value?.length ?? 0)
+
+const categoryCounts = computed(() => ({
+  cs: data.value.filter(item => item.type === 'cs').length,
+  pokemon: data.value.filter(item => item.type === 'pokemon').length,
+  stock: data.value.filter(item => item.type === 'stock').length
+}))
+
+const totalCategories = computed(() => {
+  return new Set(data.value.map(item => item.type)).size
+})
+</script>
+
+
+<template>
+  <UDashboardPanel id="holdings">
+    <template #header>
+      <UDashboardNavbar title="Collection">
+        <template #leading>
+          <UDashboardSidebarCollapse />
+        </template>
+
+        <template #right>
+          <AssetsAddModal />
+        </template>
+      </UDashboardNavbar>
+    </template>
+
+    <template #body>
+      <!-- Collection statistics -->
+      <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
+        <UCard>
+          <p class="text-sm text-muted">Total holdings</p>
+          <p class="text-2xl font-semibold">
+            {{ totalHoldings }}
+          </p>
+        </UCard>
+
+        <UCard>
+          <p class="text-sm text-muted">Categories represented</p>
+          <p class="text-2xl font-semibold">
+            {{ totalCategories }}
+          </p>
+        </UCard>
+
+        <UCard>
+          <p class="text-sm text-muted">Counter-Strike</p>
+          <p class="text-2xl font-semibold">
+            {{ categoryCounts.cs }}
+          </p>
+        </UCard>
+
+        <UCard>
+          <p class="text-sm text-muted">Pokémon</p>
+          <p class="text-2xl font-semibold">
+            {{ categoryCounts.pokemon }}
+          </p>
+        </UCard>
+        
+        <UCard>
+          <p class="text-sm text-muted">Stocks</p>
+          <p class="text-2xl font-semibold">
+            {{ categoryCounts.stock }}
+          </p>
+        </UCard>
+        
+      </div>
+
+      <!-- Search and filters -->
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <UInput
+          v-model="search"
+          class="max-w-sm"
+          icon="i-lucide-search"
+          placeholder="Search holdings..."
+        />
+
+        <div class="flex flex-wrap items-center gap-2">
+          <USelect
+            v-model="typeFilter"
+            :items="[
+              { label: 'All holdings', value: 'all' },
+              { label: 'Counter-Strike', value: 'cs' },
+              { label: 'Pokémon', value: 'pokemon' },
+              { label: 'Stocks', value: 'stock' }
+            ]"
+            placeholder="Category"
+            class="min-w-36"
+          />
+
+          <UDropdownMenu
+            :items="
+              table?.tableApi
+                ?.getAllColumns()
+                .filter(column => column.getCanHide())
+                .map(column => ({
+                  label: upperFirst(column.id),
+                  type: 'checkbox' as const,
+                  checked: column.getIsVisible(),
+                  onUpdateChecked(checked: boolean) {
+                    table?.tableApi
+                      ?.getColumn(column.id)
+                      ?.toggleVisibility(checked)
+                  },
+                  onSelect(e?: Event) {
+                    e?.preventDefault()
+                  }
+                }))
+            "
+            :content="{ align: 'end' }"
+          >
+            <UButton
+              label="Display"
+              color="neutral"
+              variant="outline"
+              trailing-icon="i-lucide-settings-2"
+            />
+          </UDropdownMenu>
+        </div>
+      </div>
+
+      <!-- Holdings table -->
+      <UTable
+        ref="table"
+        v-model:column-filters="columnFilters"
+        v-model:column-visibility="columnVisibility"
+        v-model:row-selection="rowSelection"
+        v-model:pagination="pagination"
+        :pagination-options="{
+          getPaginationRowModel: getPaginationRowModel()
+        }"
+        class="shrink-0"
+        :data="data"
+        :columns="columns"
+        :loading="status === 'pending'"
+        :ui="{
+          base: 'table-fixed border-separate border-spacing-0',
+          thead: '[&>tr]:bg-elevated/50 [&>tr]:after:content-none',
+          tbody: '[&>tr]:last:[&>td]:border-b-0',
+          th: 'py-2 first:rounded-l-lg last:rounded-r-lg border-y border-default first:border-l last:border-r',
+          td: 'border-b border-default',
+          separator: 'h-0'
+        }"
+      />
+
+      <!-- Pagination -->
+      <div class="flex items-center justify-between gap-3 border-t border-default pt-4 mt-auto">
+        <div class="text-sm text-muted">
+          {{ table?.tableApi?.getFilteredSelectedRowModel().rows.length || 0 }}
+          of
+          {{ table?.tableApi?.getFilteredRowModel().rows.length || 0 }}
+          holdings selected.
+        </div>
+
+        <UPagination
+          :default-page="(table?.tableApi?.getState().pagination.pageIndex || 0) + 1"
+          :items-per-page="table?.tableApi?.getState().pagination.pageSize"
+          :total="table?.tableApi?.getFilteredRowModel().rows.length"
+          @update:page="(p: number) => table?.tableApi?.setPageIndex(p - 1)"
+        />
+      </div>
+    </template>
+  </UDashboardPanel>
+</template>
