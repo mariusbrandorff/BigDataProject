@@ -20,6 +20,33 @@ const links = [[{
   onSelect: () => {
     open.value = false
   }
+}, {
+  label: 'Categories',
+  icon: 'i-lucide-shapes',
+  defaultOpen: true,
+  type: 'trigger',
+  children: [{
+    label: 'Stocks & Assets',
+    icon: 'i-lucide-circle-dollar-sign',
+    to: '/categories/stock',
+    onSelect: () => {
+      open.value = false
+    }
+  }, {
+    label: 'Pokémon cards',
+    icon: 'i-lucide-playing-cards-fan',
+    to: '/categories/pokemon',
+    onSelect: () => {
+      open.value = false
+    }
+  }, {
+    label: 'Counter-Strike skin',
+    icon: 'i-lucide-crosshair',
+    to: '/categories/cs',
+    onSelect: () => {
+      open.value = false
+    }
+  }]
 }]] satisfies NavigationMenuItem[][]
 
 const groups = computed(() => [{
