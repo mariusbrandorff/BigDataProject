@@ -26,7 +26,7 @@ def get_price_data_from_kafka(
         .format("kafka")
         .option("kafka.bootstrap.servers", bootstrap_server)
         .option("subscribe","biquote_out_parquet")
-        .option("startingOffsets", "earliest")
+        .option("startingOffsets", "latest")
         .load()
     )
     return decode_price_data(stream)
@@ -54,6 +54,4 @@ def decode_price_data(stream: DataFrame) -> DataFrame:
             .select(F.explode("data").alias("asset"))
             .select("asset.*")
     )
-    
-    
     
