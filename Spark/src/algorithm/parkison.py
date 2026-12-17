@@ -11,4 +11,4 @@ def calculate_parkison_volatility(df):
         ) / (4 * math.log(2))
     )
     
-    return df.agg(parkison.alias("volatility"))
+    return df.agg(parkison.alias("variance"))
