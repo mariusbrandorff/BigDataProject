@@ -56,7 +56,7 @@ const columns: TableColumn<Holding>[] = [
           color: 'neutral',
           variant: 'ghost',
           trailingIcon: 'i-lucide-arrow-up-right',
-          onClick: () => navigateTo(`/holdings/${row.original.id}/card`)
+          onClick: () => navigateTo(`/holdings/${row.original.id}/holding`)
         })
         )
     }
