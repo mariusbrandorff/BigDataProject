@@ -3,6 +3,12 @@ import { sub } from 'date-fns'
 import type { DropdownMenuItem } from '@nuxt/ui'
 import type { Period, Range } from '~/types'
 
+const route = useRoute()
+const holdingId = computed(() => route.params.id as string)
+const {data: holding, status} = await useFetch<Holding>(
+  () => `/api/holdings/${holdingId.value}`
+)
+
 const { isNotificationsSlideoverOpen } = useDashboard()
 
 const items = [[{
@@ -23,9 +29,9 @@ const period = ref<Period>('daily')
 </script>
 
 <template>
-  <UDashboardPanel id="card">
+  <UDashboardPanel id="holding">
     <template #header>
-      <UDashboardNavbar title="Card" :ui="{ right: 'gap-3' }">
+      <UDashboardNavbar title="Holding" :ui="{ right: 'gap-3' }">
         <template #leading>
           <UDashboardSidebarCollapse />
         </template>
@@ -48,7 +54,7 @@ const period = ref<Period>('daily')
     </template>
 
     <template #body>
-      <VolidityChart :period="period" :range="range" />
+      <HistoryChart :id="holdingId" :period="period" :range="range" />
     </template>
   </UDashboardPanel>
 </template>
