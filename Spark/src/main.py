@@ -1,7 +1,7 @@
 import os
 
-from Spark.src.algorithm.parkison import calculate_parkison_volatility
-from Spark.src.analyzer.streaming import get_price_data_from_kafka
+from src.algorithm.parkison import calculate_parkison_volatility
+from src.analyser.streaming import get_price_data_from_kafka
 from pyspark.sql import SparkSession
 
 from infrastructure.data_loader import fetch_assets
