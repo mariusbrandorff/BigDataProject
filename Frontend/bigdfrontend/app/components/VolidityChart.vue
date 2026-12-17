@@ -41,7 +41,7 @@ const {data, error, status} = await useAsyncData<DataRecord[]>(
     const records = await $fetch<ApiPriceRecord[]>(
       `/api/${props.id}`, // TODO: get right api
       {
-        query {
+        query: {
           start: props.range.start,
           end: props.range.end
         }
@@ -62,7 +62,7 @@ const {data, error, status} = await useAsyncData<DataRecord[]>(
   },
   {
     watch: [
-      () => props.id.
+      () => props.id,
       () => props.period,
       () => props.range
     ],
