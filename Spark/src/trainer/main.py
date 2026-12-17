@@ -27,12 +27,6 @@ def trainModels(spark: SparkSession):
 
         print(f"[TRAINER] Training asset: {asset_id}", flush=True)
 
-        assetObservations = (
-            observations
-            .filter(F.col("id") == asset_id)
-            .orderBy("timestamp")
-        )
-
         # Calculate Parkinson variance for each hourly observation
         variance_df = calculate_parkison_volatility(asset_id)
 
