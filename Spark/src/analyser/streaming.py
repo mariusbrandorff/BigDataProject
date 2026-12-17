@@ -1,9 +1,12 @@
+import io
+import os
+
 from pandas import DataFrame
 from pyspark import SparkContext
 from pyspark.streaming import StreamingContext
 from pyspark.sql import SparkSession, DataFrame
-
-from Spark.src.main import TOPICS
+from pyspark.sql import functions as F
+from pyarrow import parquet as pq
 
 
 sc = SparkContext("local[2]", "NetworkWordCount")
@@ -18,11 +21,39 @@ def get_price_data_from_kafka(
     bootstrap_server: str
 ) -> DataFrame:
 
-    return (
+    stream = (
         spark.readStream
         .format("kafka")
         .option("kafka.bootstrap.servers", bootstrap_server)
-        .option("subscribe", ",".join(TOPICS))
-        .option("startingOffsets", "latest")
+        .option("subscribe","biquote_out_parquet")
+        .option("startingOffsets", "earliest")
         .load()
     )
+    return decode_price_data(stream)
+    
+@F.udf("""
+        array<struct<
+            id: string,
+            timestamp: timestamp,
+            low: double,
+            high: double,
+            bid: double
+        >>
+       """)
+# Decode parquet to an array of price data
+def decode_parquet(value: bytes):
+    table = pq.ParquetFile(io.BytesIO(value)).read() 
+    return table.to_pylist()
+
+# Convert the kafka stream to a DataFrame with the decoded price data
+def decode_price_data(stream: DataFrame) -> DataFrame:
+    
+    return(
+        stream
+            .withColumn("data", decode_parquet(F.col("value")))
+            .select(F.explode("data").alias("asset"))
+            .select("asset.*")
+    )
+    
+    
+    

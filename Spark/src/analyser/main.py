@@ -1,0 +1,30 @@
+from streaming import get_price_data_from_kafka
+from pyspark.sql import SparkSession
+
+
+def main():
+    # Initialize SparkSession and uses Hive v4.1.0
+    spark = SparkSession.builder\
+                        .appName("VolatilityAnalysis")\
+                        .config("spark.jars.packages", "org.apache.spark:spark-sql-kafka-0-10_2.13:4.3.0")\
+                        .getOrCreate()
+                            
+
+    spark.sparkContext.setLogLevel("WARN")
+    
+    # Read live prices from Kafka
+    stream = get_price_data_from_kafka(spark, "localhost:9092") # read prices in streaming
+    
+    query = (
+        stream.writeStream \
+        .format("console") \
+        .outputMode("append") \
+        .option("truncate", "false") \
+        .option("numRows", 20) \
+        .start()
+    )
+    
+    query.awaitTermination() # wait for the streaming to finish
+
+if __name__ == "__main__":
+    main()
