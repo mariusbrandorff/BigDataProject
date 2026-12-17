@@ -63,7 +63,13 @@ class BiquoteHandler:
     ## Kafka
     @property
     def kafka_consumer(self) -> KafkaConsumer:
-        return KafkaConsumer(self.in_topic, bootstrap_servers=self.bootstrap_servers)
+        return KafkaConsumer(
+            self.in_topic,
+            bootstrap_servers=self.bootstrap_servers,
+            group_id=f"ingestion-{self.in_topic}",
+            enable_auto_commit=False,
+            auto_offset_reset="earliest"
+        )
 
     _kafka_producer: KafkaProducer | None = None
 
@@ -175,6 +181,7 @@ class BiquoteHandler:
                 threading.Thread(
                     None, asyncio.run(self.new_symbol(symbol)), daemon=True
                 ).start()
+                consumer.commit()
 
     async def new_symbol(self, symbol: str | list[str]) -> None:
         """Append the new symbol to existing subscription list
