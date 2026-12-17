@@ -5,8 +5,13 @@ import type { Period, Range } from '~/types'
 
 const route = useRoute()
 const holdingId = computed(() => route.params.id as string)
-const {data: holding, status} = await useFetch<Holding>(
-  () => `/api/holdings/${holdingId.value}`
+
+const { data: holdings, status } = await useFetch<Holding[]>(
+  '/api/holdings'
+)
+
+const holding = computed(() =>
+  holdings.value?.find(h => h.id === holdingId.value)
 )
 
 const { isNotificationsSlideoverOpen } = useDashboard()
@@ -31,7 +36,7 @@ const period = ref<Period>('daily')
 <template>
   <UDashboardPanel id="holding">
     <template #header>
-      <UDashboardNavbar title="Holding" :ui="{ right: 'gap-3' }">
+      <UDashboardNavbar :title="holding?.name?? 'Holding name N/A'" :ui="{ right: 'gap-3' }">
         <template #leading>
           <UDashboardSidebarCollapse />
         </template>
