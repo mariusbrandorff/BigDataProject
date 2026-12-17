@@ -51,7 +51,13 @@ const links = [[{
     onSelect: () => {
       open.value = false
     }
-  }]
+  }, {
+    label: 'Card',
+    to: '/card',
+    onSelect: () => {
+      open.value = false
+  }
+}]
 }], [{
   label: 'Feedback',
   icon: 'i-lucide-message-circle',
