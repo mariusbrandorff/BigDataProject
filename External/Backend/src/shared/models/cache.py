@@ -28,7 +28,7 @@ class AnalyticsEvent(Base):
     __tablename__ = "events"
 
     """docstring for AnalyticsEvent."""
-    def __init__(self, identifier_id: int, timestamp: datetime, bid: float, high: float, low: float, topic: str, source: str, dt: date):
+    def __init__(self, identifier_id: int, timestamp: datetime, bid: float, high: float, low: float, topic: str, source: str, dt: date, id: int | None = None):
         super(AnalyticsEvent, self).__init__()
         self.identifier_id = identifier_id
         self.timestamp = timestamp
@@ -38,6 +38,9 @@ class AnalyticsEvent(Base):
         self.topic = topic
         self.source = source
         self.dt = dt
+
+        if id is not None:
+            self.id = id
 
     id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
 

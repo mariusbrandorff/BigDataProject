@@ -1,8 +1,13 @@
+import requests
 from litestar import Controller, get
 
-class TCGDexController(Controller):
-    path = "/pokemon"
+from .topic_controller import TopicController
 
-    @get("/{name:str}")
-    async def greet(self, name: str) -> dict[str, str]:
-        return {"message": f"Hello, {name}!"}
+class TCGDexController(TopicController):
+    path = "/pokemon"
+    topic = "tcgdex"
+    
+    def subscribe_valid(self, id: str) -> bool:
+        # https://api.tcgdex.net/v2/cards/{id}
+        request = requests.get(f"https://api.tcgdex.net/v2/cards/{id}")
+        return request.status_code == 200

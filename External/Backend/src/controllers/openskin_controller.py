@@ -1,8 +1,13 @@
+import requests
 from litestar import Controller, get
 
-class OpenskinController(Controller):
-    path = "/cs"
+from .topic_controller import TopicController
 
-    @get("/{name:str}")
-    async def greet(self, name: str) -> dict[str, str]:
-        return {"message": f"Hello, {name}!"}
+class OpenskinController(TopicController):
+    path = "/cs"
+    topic = "openskin"
+
+    def subscribe_valid(self, id: str) -> bool:
+        # https://api.openskin.dev/v1/prices/{id}
+        request = requests.get(f"https://api.openskin.dev/v1/prices/{id}")
+        return request.status_code == 200

@@ -1,23 +1,25 @@
 from contextlib import asynccontextmanager
-from typing import Any
 from collections.abc import AsyncGenerator
+from threading import Thread
 
-from sqlalchemy import select
-from sqlalchemy.exc import IntegrityError, NoResultFound
+import anyio
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
-from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+from sqlalchemy.orm import DeclarativeBase
 
-from litestar import Litestar, get, post, put
+from litestar import Litestar, get
 from litestar.datastructures import State
-from litestar.di import NamedDependency
-from litestar.exceptions import ClientException, NotFoundException
-from litestar.params import FromPath, FromQuery, JSONBody
+from litestar.exceptions import ClientException
 from litestar.status_codes import HTTP_409_CONFLICT
 from litestar.plugins.sqlalchemy import SQLAlchemySerializationPlugin
 
-from src.controllers.biquote_controller import BiquoteController, get
-from src.controllers.openskin_controller import OpenskinController, get
-from src.controllers.tcgdex_controller import TCGDexController, get
+from kafka import KafkaProducer
+
+from src.hub import Hub
+from src.controllers.live_controller import LiveController
+from src.controllers.biquote_controller import BiquoteController
+from src.controllers.openskin_controller import OpenskinController
+from src.controllers.tcgdex_controller import TCGDexController
 
 class Base(DeclarativeBase): ...
 
@@ -42,6 +44,29 @@ async def db_connection(app: Litestar) -> AsyncGenerator[None, None]:
         await engine.dispose()
 
 
+@asynccontextmanager
+async def kafka_producer_connection(app: Litestar) -> AsyncGenerator[None, None]:
+    producer = getattr(app.state, "producer", None)
+    if producer is None:
+        producer = KafkaProducer(bootstrap_servers="localhost:9092")
+        app.state.producer = producer
+    try:
+        yield
+    finally:
+        producer.close()
+
+@asynccontextmanager
+async def hub_connection(app: Litestar) -> AsyncGenerator[None, None]:
+    hub = getattr(app.state, "hub", None)
+    if hub is None:
+        hub = Hub()
+        app.state.hub = hub
+    try:
+        Thread(target=lambda: anyio.run(hub.run)).start()
+        yield
+    finally:
+        pass
+
 sessionmaker = async_sessionmaker(expire_on_commit=False)
 async def provide_transaction(state: State) -> AsyncGenerator[AsyncSession, None]:
     async with sessionmaker(bind=state.engine) as session:
@@ -54,9 +79,15 @@ async def provide_transaction(state: State) -> AsyncGenerator[AsyncSession, None
                 detail=str(exc),
             ) from exc
 
+async def provide_kafka_producer(state: State) -> AsyncGenerator[KafkaProducer, None]:
+    yield state.producer
+
+async def provide_hub(state: State) -> AsyncGenerator[Hub, None]:
+    yield state.hub
+
 app = Litestar(
-    route_handlers=[root, BiquoteController, OpenskinController, TCGDexController],
-    dependencies={"transaction": provide_transaction},
-    lifespan=[db_connection],
+    route_handlers=[root, BiquoteController, OpenskinController, TCGDexController, LiveController],
+    dependencies={"transaction": provide_transaction, "kafka_producer": provide_kafka_producer, "hub": provide_hub},
+    lifespan=[db_connection, kafka_producer_connection, hub_connection],
     plugins=[SQLAlchemySerializationPlugin()]
 )
