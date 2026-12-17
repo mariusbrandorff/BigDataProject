@@ -62,13 +62,13 @@ transformer-1  | [INFO] (2026-12-15 20:21:35,130) OpenSkinTransformer: Writing f
 Nice! Transformer creates Parquet Files :P
 6. Verify Parquet files in HDFS
 ```
-docker exec testingtools-namenode-1 \
+docker exec bigdataproject-namenode-1 \
   hdfs dfs -ls -R /ingestion/parquet/topic=openskin
 ```
 We should see Parquet files under /ingestion/parquet/topic=openskin/source=openskin
 This was my output:
 ```
-docker exec testingtools-namenode-1 \
+docker exec bigdataproject-namenode-1 \
   hdfs dfs -ls -R /ingestion/parquet/topic=openskin
 drwxrwxrwx   - root supergroup          0 2026-12-15 20:09 /ingestion/parquet/topic=openskin/source=openskin
 drwxrwxrwx   - root supergroup          0 2026-12-15 20:22 /ingestion/parquet/topic=openskin/source=openskin/dt=2026-12-15
@@ -80,7 +80,7 @@ Yay if so - HDFS stored the Parquet files sent through the transformer, phew
 
 # Current Pipeline
 1. **OpenSkin API ingestion** - Fetches skin from the API
-2. **Avro Serialization, and then Kafka Publishing** - Serialize the skin data using an Avro Schema, which is then published to Kafka topic *openskin_out*
-3. **Schema loading and message consumption** - The transformer loads both the avro schema and the Kafka messages 
+2. **Avro Serialization, and then Kafka Publishing** - Serialize the skin data using an Avro Schema, which is then published to Kafka topic *openskin_in*
+3. **Schema loading and message consumption** - The transformer loads both the avro schema and the Kafka messages from topic *openskin_out*
 4. **OpenSkin transformation** - Parquet file creation of the Kafka messages (with Avro records) 
 6. **Parquet storage in HDFS** - The created parquet files are stored 
