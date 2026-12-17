@@ -1,74 +1,60 @@
 <script setup lang="ts">
-import { eachDayOfInterval, eachWeekOfInterval, eachMonthOfInterval, format } from 'date-fns'
-import type { Period, Range } from '~/types'
+import type { HoldingType } from '~/types'
 
-const props = defineProps<{
-  period: Period
-  range: Range
-}>()
+const categories = [
+    { label: 'Stock & Assets', value: 'stock' },
+    { label: 'Pokémon cards', value: 'pokemon' },
+    { label: 'Counter-Strike skins', value: 'cs' },
+] satisfies { label: string, value: HoldingType }[]
 
-type DataRecord = {
-  date: string
-  amount: number
-}
+const selectedCategory = ref<HoldingType>('stock')
 
-const formatNumber = new Intl.NumberFormat('en', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }).format
-
-const formatDate = (date: Date): string => {
-  return ({
-    daily: format(date, 'd MMM'),
-    weekly: format(date, 'd MMM yyyy'),
-    monthly: format(date, 'MMM yyy')
-  })[props.period]
-}
-
-const { data } = await useAsyncData<DataRecord[]>('chart', async () => {
-  const dates = ({
-    daily: eachDayOfInterval,
-    weekly: eachWeekOfInterval,
-    monthly: eachMonthOfInterval
-  } as Record<Period, typeof eachDayOfInterval>)[props.period](props.range)
-
-  // The y axis rounds the highest amount up to its next step, so keeping it just above 7,000 leaves room above the peak
-  const amounts = dates.map(() => randomInt(1000, 7000))
-  amounts[randomInt(0, amounts.length - 1)] = randomInt(7100, 7200)
-
-  return dates.map((date, i) => ({ date: formatDate(date), amount: amounts[i]! }))
-}, {
-  watch: [() => props.period, () => props.range],
-  default: () => []
-})
-
-const total = computed(() => data.value.reduce((acc: number, { amount }) => acc + amount, 0))
+const categoryLabel = computed(() =>
+    categories.find(category => category.value === selectedCategory.value)?.label
+)
 </script>
 
 <template>
   <UCard :ui="{ root: 'overflow-visible', body: 'p-0! overflow-hidden rounded-b-[inherit]' }">
     <template #header>
-      <div>
-        <p class="text-xs text-muted uppercase mb-1.5">
-          Revenue
-        </p>
-        <p class="text-3xl text-highlighted font-semibold">
-          {{ formatNumber(total) }}
-        </p>
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div>
+          <p class="text-xs text-muted uppercase mb-1.5">
+            Price history
+          </p>
+          <p class="text-xl font-semibold text-highlighted">
+            {{ categoryLabel }}
+          </p>
+          <p class="text-sm text-muted mt-1">
+            Historical price performance
+          </p>
+        </div>
+
+        <USelect
+          v-model="selectedCategory"
+          :items="categories"
+          value-key="value"
+          label-key="label"
+          class="w-full sm:w-56"
+        />
       </div>
     </template>
 
-    <UChart
-      type="area"
-      curve="monotone"
-      :data="data"
-      index="date"
-      :categories="[{ key: 'amount', label: 'Revenue' }]"
-      :x-axis="false"
-      :y-axis="false"
-      :grid="true"
-      :format="formatNumber"
-      :aspect-ratio="3"
-      :initial-width="1152"
-      class="-my-px"
-      aria-label="Revenue"
-    />
+    <div class="flex flex-col items-center justify-center py-16 px-6 text-center">
+      <div class="rounded-full bg-primary/10 p-4 mb-4">
+        <UIcon
+          name="i-lucide-chart-no-axes-combined"
+          class="size-8 text-primary"
+        />
+      </div>
+
+      <p class="font-medium text-highlighted">
+        No price history available yet
+      </p>
+
+      <p class="text-sm text-muted mt-1 max-w-sm">
+        Historical prices for {{ categoryLabel }} will appear here once price data is connected.
+      </p>
+    </div>
   </UCard>
 </template>
