@@ -1,3 +1,4 @@
+import json
 from datetime import datetime, timezone
 from atransformer import ATransformer, PrunedParquet
 
@@ -6,13 +7,40 @@ class OpenSkinTransformer(ATransformer):
 
     def __init__(self, in_topic: str, bootstrap_servers: str, hive_host: str):
         super().__init__(in_topic, bootstrap_servers, hive_host)
+        self.seen = set()
 
 
     def group_parquet(self, v: list[dict]) -> dict[str, list[dict]]:
-        return {"openskin": v}
+        groups: dict[str, list[dict]] = {}
+
+        for record in v:
+            item = record["item"]
+            prices = json.loads(record["prices"])
+             
+            for source, price in prices.items():
+                timestamp = price.get("updated_at")
+                if timestamp is None: continue 
+
+                key = (item, source, timestamp)
+                if key in self.seen: continue
+                self.seen.add(key)
+
+                bid = price.get("bid") 
+                if bid is None: 
+                    bid = price.get("highest_bid") ##csfloat har highest bid
+
+                groups.setdefault(source, []).append({
+                    "id": item,
+                    "bid": bid,
+                    "high": price.get("max_ask", price.get("ask")),
+                    "low": price.get("ask"),
+                    "timestamp": timestamp,
+                    } 
+                )
+        return groups;
 
     def prune_parquet(self, v: dict) -> PrunedParquet:
-        updated_at = v['updated_at']
+        updated_at = v["timestamp"]
 
         if isinstance(updated_at, (int, float)):
             updated_at = datetime.fromtimestamp(
@@ -25,11 +53,10 @@ class OpenSkinTransformer(ATransformer):
             ) 
 
         return {
-           "id": v["item"],
-           "icon_url": v["icon_url"],
-           "prices": v["prices"],
-           "links": v["links"],
-           "lowest_ask": v["lowest_ask"],
+           "id": v["id"],
+           "bid": v["bid"],
+           "high": v["high"],
+           "low": v["low"],
            "timestamp": updated_at,
         }
         #return super().prune_parquet(v)

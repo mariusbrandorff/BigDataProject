@@ -18,6 +18,7 @@ from kafka import KafkaConsumer, KafkaProducer
 from kafka.consumer.fetcher import ConsumerRecord
 from hdfs import InsecureClient as HDFSClient
 import hashlib
+from hdfs.util import HdfsError
 
 from helper import humanbytes
 
@@ -242,7 +243,11 @@ class ATransformer:
                 buf = io.BytesIO()
                 fastavro.writer(buf, schema.schema, v)
                 filename = f"{self.hdfs_folder}/avro/topic={self.topic_name}/{self.avro_name(v)}" # type: ignore
-                self.hdfs.write(filename, buf.getvalue(), overwrite=False, permission=777)
+                try:
+                    self.hdfs.write(filename, buf.getvalue(), overwrite=False, permission=777)
+                except HdfsError as e:
+                    if "already exists" not in str(e): raise
+                    self.LOGGER.info(f"Avro file already exist, therefore skipping: {filename}")
                 
     # endregion
     # region Parquet
