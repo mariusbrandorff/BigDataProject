@@ -40,5 +40,5 @@ FUNCTION fitParameters(observedVariances):
 
 
 def fitParameters(observedVariances):
-    
+    pass
     
