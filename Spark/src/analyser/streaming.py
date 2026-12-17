@@ -1,4 +1,5 @@
 import io
+import json
 import os
 
 from pandas import DataFrame
@@ -8,12 +9,19 @@ from pyspark.sql import SparkSession, DataFrame
 from pyspark.sql import functions as F
 from pyarrow import parquet as pq
 
+from volatilityAnalyser import VolatilityAnalyser, Model
 
-sc = SparkContext("local[2]", "NetworkWordCount")
-ssc = StreamingContext(sc, 1)
 
-# Create a DStream that will connect to hostname:port, like localhost:9999
-lines = ssc.socketTextStream("localhost", 9999)
+analyser = VolatilityAnalyser()
+
+from pyspark.sql.types import (
+    ArrayType,
+    StructType,
+    StructField,
+    StringType,
+    TimestampType,
+    DoubleType
+)
 
 # connect to kafka and get the price data
 def get_price_data_from_kafka(
@@ -25,24 +33,25 @@ def get_price_data_from_kafka(
         spark.readStream
         .format("kafka")
         .option("kafka.bootstrap.servers", bootstrap_server)
-        .option("subscribe","biquote_out_parquet")
+        .option("subscribe","biquote_out_parquet, volatility_models")
         .option("startingOffsets", "latest")
         .load()
     )
-    return decode_price_data(stream)
+    return stream
+
+PRICE_SCHEMA = ArrayType(
+    StructType([
+        StructField("id", StringType()),
+        StructField("timestamp", TimestampType()),
+        StructField("low", DoubleType()),
+        StructField("high", DoubleType()),
+        StructField("bid", DoubleType())
+    ])
+)
     
-@F.udf("""
-        array<struct<
-            id: string,
-            timestamp: timestamp,
-            low: double,
-            high: double,
-            bid: double
-        >>
-       """)
-# Decode parquet to an array of price data
+@F.udf(returnType=PRICE_SCHEMA)
 def decode_parquet(value: bytes):
-    table = pq.ParquetFile(io.BytesIO(value)).read() 
+    table = pq.ParquetFile(io.BytesIO(value)).read()
     return table.to_pylist()
 
 # Convert the kafka stream to a DataFrame with the decoded price data
@@ -54,4 +63,80 @@ def decode_price_data(stream: DataFrame) -> DataFrame:
             .select(F.explode("data").alias("asset"))
             .select("asset.*")
     )
+    
+def process_batch(batch: DataFrame, batch_id: int):
+
+    model_data = (
+        batch
+        .filter(F.col("topic") == "volatility_models")
+        .select(
+            "partition",
+            "offset",
+            F.col("value").cast("string").alias("value")
+        )
+        .orderBy("partition", "offset")
+    )
+    
+    for row in model_data.toLocalIterator():
+        if row.value is None:
+            continue
+        
+        data = json.loads(row.value)
+        
+        model = Model(
+            omega=data["omega"],
+            alpha=data["alpha"],
+            beta=data["beta"]
+        )
+        
+        analyser.update_model(data["id"], model)
+        print(f"Loaded model for {data['id']}")
+        
+    price_data = (
+        batch.filter(
+            F.col("topic") == "biquote_out_parquet"
+        )
+    )
+    
+    prices = decode_price_data(price_data)
+    prices.groupBy("id").count().show(truncate=False)
+    
+    prices = prices.orderBy("id", "timestamp")
+    
+    results = []
+    
+    for row in prices.toLocalIterator():
+        print(f"Processing {row.id}: high={row.high}, low={row.low}")
+        if row.high is None or row.low is None:
+            continue
+        
+        result = analyser.analyse_model(
+            asset_id=row.id,
+            high=row.high,
+            low=row.low
+        )
+        
+        if result is None:
+            continue
+        
+        result["timestamp"] = row.timestamp.isoformat()
+        results.append((row.id, json.dumps(result)))
+        
+        
+        
+        if result:
+            output = batch.sparkSession.createDataFrame(results, schema=["key", "value"])
+            (
+                output.write
+                .format("kafka")
+                .option("kafka.bootstrap.servers", "localhost:9092")
+                .option("topic", "volatility_out")
+                .save()
+            )
+    print(f"Predictions ready: {len(results)}")
+    print(f"Loaded models: {len(analyser.models)}")
+    print(f"Available models: {analyser.models}")
+            
+    
+    
     

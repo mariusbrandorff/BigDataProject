@@ -1,4 +1,4 @@
-from streaming import get_price_data_from_kafka
+from streaming import get_price_data_from_kafka, process_batch
 from pyspark.sql import SparkSession
 
 
@@ -17,10 +17,9 @@ def main():
     
     query = (
         stream.writeStream \
-        .format("console") \
-        .outputMode("append") \
-        .option("truncate", "false") \
-        .option("numRows", 20) \
+        .foreachBatch(process_batch) \
+        .option("checkpointLocation", "./checkpoints/volatility/") \
+        .trigger(processingTime="5 seconds") \
         .start()
     )
     
