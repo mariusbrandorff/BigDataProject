@@ -94,7 +94,7 @@ function getRowItems(row: Row<Holding>) {
       label: 'View price history',
       icon: 'i-lucide-chart-line',
       onSelect() {
-        navigateTo(`/holdings/${row.original.id}/card`)
+        navigateTo(`/holdings/${row.original.id}/holding`)
       }
     },
     {

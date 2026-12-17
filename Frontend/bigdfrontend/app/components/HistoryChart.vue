@@ -3,14 +3,13 @@ import { eachDayOfInterval, eachWeekOfInterval, eachMonthOfInterval, format } fr
 import type { Period, Range } from '~/types'
 
 const props = defineProps<{
-  id: number
+  id: string
   period: Period
   range: Range
 }>()
 
 type ApiPriceRecord = {
-  topic: string
-  id: number
+  id: string
   bid: number
   high: number
   low: number
@@ -19,9 +18,9 @@ type ApiPriceRecord = {
 
 type DataRecord = {
   date: string
+  bid: number
   high: number
   low: number
-  bid: number
   timestamp: string
 }
 
@@ -35,6 +34,21 @@ const formatDate = (date: Date): string => {
   })[props.period]
 }
 
+// This is only for mock data
+const {data, status, error} = await useFetch<HoldingPrice[]>(
+  () => `/api/holdingPrice`,
+  {
+    query: {
+      id: props.id
+    }
+  }
+)
+console.log('Holding ID:', props.id)
+console.log('API data:', data.value)
+console.log('API error:', error.value)
+console.log('Fetch status:', status.value)
+
+/* // Use this when the api endpoint is up and running
 const {data, error, status} = await useAsyncData<DataRecord[]>(
   `chart-${props.id}`,
   async () => {
@@ -69,15 +83,19 @@ const {data, error, status} = await useAsyncData<DataRecord[]>(
     default: () => []
   }
 )
+  */
 
-const total = computed(() => ({
-  high: data.value.reduce((acc: number, { high }) => high, 0),
-  low: data.value.reduce((acc: number, { low }) => low, 0),
-  bid: data.value.reduce((acc: number, { bid }) => bid, 0)
-  })
+const latest = computed(() => data.value?.at(-1))
+
+const chartData = computed(() =>
+  (data.value ?? []).map(record => ({
+    date: formatDate(new Date(record.timestamp)),
+    timestamp: record.timestamp,
+    high: record.high,
+    low: record.low,
+    bid: record.bid
+  }))
 )
-
-const latest = computed(() => data.value.at(-1))
 
 </script>
 
@@ -116,7 +134,7 @@ const latest = computed(() => data.value.at(-1))
     <UChart
       type="area"
       curve="monotone"
-      :data="data"
+      :data="chartData"
       index="date"
       :categories="[
         { key: 'high', label: 'Highest price' },
