@@ -11,7 +11,7 @@ COPY ./src ./
 
 RUN python -m compileall -q .
 
-COPY ./schema.avsc ./
+COPY ./openskinSchema.avsc ./
 
 # ENV BOOTSTRAP_SERVER # needs to be defined when running, can't have a default that's expected to work
 ENV BOOTSTRAP_SERVER="localhost:9092"

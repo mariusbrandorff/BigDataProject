@@ -1,0 +1,78 @@
+'Skin data':{
+    'item': 'AK-47 | Crane Flight (Field-Tested)',
+    'icon_url': "https://community.fastly.steamstatic.com/economy/image/i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGIGz3UqlXOLrxM-vMGmW8VNxu5Dx60noTyLwlcK3wiNQu6WRa7ZsLvWsCGuZxuZij-xsSyCmmFMk4GjVwouudX-VPQB2WZZ2E7EDt0a6kYfjNe2w41DXi9gQynioiH5J8G81tL5L-Rcg",
+    'prices': {
+        'steam': {
+            'bid': 12.95,
+            'ask': 14.29,
+            'median': 13.98,
+            'volume_24h': 223,
+            'buy_order_count': 3447,
+            'sell_order_count': 863,
+            'currency': 'USD',
+            'updated_at': '2026-11-22T13:06:48.679067Z'
+        },
+        'skinport': {
+            'ask': 10.95,
+            'ask_volume': 190,
+            'mean': 22.92,
+            'median': 17.63,
+            'max_ask': 299.79,
+            'suggested_price': 12.71,
+            'patterns': None,
+            'currency': 'USD',
+            'updated_at': '2026-11-22T14:52:26.205113Z'
+        },
+        'buff': {
+            'ask': 11.29,
+            'ask_volume': 936,
+            'bid': 10.93,
+            'bid_volume': 294,
+            'currency': 'USD',
+            'native_currency': {
+                'code': 'CNY',
+                'ask': 75.4,
+                'bid': 73
+            },
+            'patterns': None,
+            'updated_at': '2026-11-22T14:53:38.557813Z'
+        },
+        'youpin': {
+            'ask': 11.15,
+            'ask_volume': 797,
+            'bid': None,
+            'bid_volume': None,
+            'currency': 'USD',
+            'native_currency': {
+                'code': 'CNY',
+                'ask': 74.49,
+                'bid': None
+            },
+            'patterns': None,
+            'updated_at': '2026-11-22T14:53:38.557813Z'
+        },
+        'csfloat': {
+            'ask': 11,
+            'sell_order_count': 713,
+            'highest_bid': 10.7,
+            'bid_volume': 24,
+            'paint_seed': None,
+            'base_price': None,
+            'patterns': None,
+            'currency': 'USD',
+            'updated_at': '2026-11-22T14:25:00.570379Z'
+        }
+    },
+    'links': {
+        'steam': "https://steamcommunity.com/market/listings/730/AK-47%20%7C%20Crane%20Flight%20(Field-Tested)",
+        'skinport': "https://skinport.com/market?search=AK-47+%7C+Crane+Flight+(Field-Tested)&sort=price&order=asc",
+        'buff': "https://buff.163.com/goods/1134186",
+        'youpin': "https://youpin898.com/market/goods-list?listType=30&templateId=121626&gameId=730",
+        'csfloat': "https://csfloat.com/search?category=3&sort_by=lowest_price&min_float=0.15&max_float=0.38&def_index=7&paint_index=1425'"
+    },
+    'lowest_ask': {
+        'marketplace': 'skinport',
+        'price': 10.95
+    },
+    'updated_at': datetime.datetime(2026, 11, 22, 14, 53, 38, 557813, tzinfo=datetime.timezone.utc)
+}
