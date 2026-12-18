@@ -9,10 +9,10 @@ from pyspark.sql import SparkSession, DataFrame
 from pyspark.sql import functions as F
 from pyarrow import parquet as pq
 
-from volatilityAnalyser import VolatilityAnalyser, Model
+from src.analyser.modelStore import ModelStore, VolatilityModel
 
 
-analyser = VolatilityAnalyser()
+analyser = ModelStore()
 
 from pyspark.sql.types import (
     ArrayType,
@@ -25,7 +25,7 @@ from pyspark.sql.types import (
 
 # connect to kafka and get the price data
 PRICE_TOPICS = ["biquote_out_parquet", "openskin_out_parquet", "tcgdex_out_parquet"]
-MODEL_TOPIC = ["volatility_models"]
+MODEL_TOPIC = ["volatility_model_out"]
 def get_price_data_from_kafka(
     spark: SparkSession,
     bootstrap_server: str
@@ -70,7 +70,7 @@ def process_batch(batch: DataFrame, batch_id: int):
     
     model_data = (
         batch
-        .filter(F.col("topic") == "volatility_models")
+        .filter(F.col("topic") == MODEL_TOPIC[0])
         .select(
             "partition",
             "offset",
@@ -85,7 +85,7 @@ def process_batch(batch: DataFrame, batch_id: int):
         
         data = json.loads(row.value)
         
-        model = Model(
+        model = VolatilityModel(
             omega=data["omega"],
             alpha=data["alpha"],
             beta=data["beta"]
