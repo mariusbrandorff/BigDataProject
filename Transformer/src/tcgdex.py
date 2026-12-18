@@ -20,6 +20,7 @@ class TCGDexTransformer(ATransformer):
             prices = record.get("tcgplayer")
 
             if not prices:
+                self.LOGGER.warn(f"{record['id']} doesn't have a price from tcgplayer")
                 continue
 
             if isinstance(prices, str):
@@ -28,16 +29,16 @@ class TCGDexTransformer(ATransformer):
             timestamp = prices.get("updated") or record["observed_at"]
 
             for variant, price in prices.items():
-                if not isinstance(price, dict):
-                    print("Price not a dictionary")
-                    continue
-
                 card_id = f"{record['id']}_{variant}"
+
+                if not isinstance(price, dict):
+                    self.LOGGER.warn(f"Price for '{card_id}' not a dictionary, it is: {price}")
+                    continue
 
                 key = (card_id, source, timestamp)
 
                 if key in seen:
-                    print(f"Key already seen for {card_id}")
+                    self.LOGGER.warn(f"Key already seen for {card_id}")
                     continue
 
                 seen.add(key)

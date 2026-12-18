@@ -64,7 +64,7 @@ class BiquoteHandler:
     @property
     def topic_name(self) -> str:
         if self._topic_name == None:
-            self._topic_name = self.in_topic[:-4] # Remove _out
+            self._topic_name = self.out_topic[:-4] # Remove _out
         return self._topic_name
 
     ## Kafka

@@ -26,15 +26,16 @@ class LiveController(Controller):
         queue = hub.subscribe()
 
         topic_translation = {
-            "stocks": ["biquote_out_parquet", "volatility_out?"],
-            "cs": ["openskin_out_parquet", "what is spark?"],
-            "pokemon": ["tcgdex_out_parquet", "what is spark?"],
+            "stocks": ["biquote_out_parquet", "biquote_out_volatility"],
+            "cs": ["openskin_out_parquet", "openskin_out_volatility"],
+            "pokemon": ["tcgdex_out_parquet", "tcgdex_out_volatility"],
         }
         filtered: list[tuple[str, str]] = [] # List of (topic, id) tuples to filter messages by
 
         async def handle_stream() -> AsyncGenerator[str, None]:
             while not should_stop.is_set():
                 try:
+                    # TODO: Split the volatility and the not volatility
                     event = await queue.get()
 
                     buffer = io.BytesIO(event.value)

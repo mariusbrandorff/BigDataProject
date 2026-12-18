@@ -39,7 +39,7 @@ class TCGDexHandler:
     @property
     def topic_name(self) -> str:
         if self._topic_name == None:
-            self._topic_name = self.in_topic[:-4] # Remove _out
+            self._topic_name = self.out_topic[:-4] # Remove _out
         return self._topic_name
 
     ## Kafka consumer and producer
@@ -96,14 +96,20 @@ class TCGDexHandler:
         self.kafka_thread.start()
 
     def load_cards(self):
-        session: Session | None = None
-        while (session == None):
-            engine = create_engine(f'hive://{self.hive_host}/analytics')
-            factory = sessionmaker(bind=engine)
-            session = factory()
-            
-        instances = session.query(AnalyticsEvent).where(AnalyticsEvent.topic == self.topic_name)
-        self.populate_tracked_cards([i.id for i in instances])
+        engine = create_engine(f"hive://{self.hive_host}/analytics")
+        factory = sessionmaker(bind=engine)
+
+        with factory() as session:
+            instances = (
+                session.query(AnalyticsEvent)
+                .where(AnalyticsEvent.topic == self.topic_name)
+                .distinct()
+            )
+
+            self.populate_tracked_cards([
+                i.id.rsplit("_", 1)[0]
+                for i in instances
+            ])
 
 
     # Serialize a card to Avro format.
