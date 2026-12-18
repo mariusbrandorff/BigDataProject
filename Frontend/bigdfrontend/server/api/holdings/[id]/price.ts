@@ -16,7 +16,7 @@ export default defineEventHandler(async (event) => {
     const query = getQuery(event)
     const type = query.type as HoldingType
 
-    const types: HoldingType[] = ['stock', 'cs', 'pokemon']
+    const types: HoldingType[] = ['stocks', 'cs', 'pokemon']
 
 
     if (!id || !type || !types.includes(type)) {

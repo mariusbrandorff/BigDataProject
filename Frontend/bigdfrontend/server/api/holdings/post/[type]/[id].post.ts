@@ -7,7 +7,7 @@ export default defineEventHandler(async (event) => {
     const id = getRouterParam(event, 'id')
     const type = getRouterParam(event, 'type') as HoldingType
 
-    const types: HoldingType[] = ['stock', 'cs', 'pokemon']
+    const types: HoldingType[] = ['stocks', 'cs', 'pokemon']
 
     if (!id || !type || !types.includes(type)) {
         throw createError({
