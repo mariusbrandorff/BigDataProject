@@ -1,7 +1,6 @@
 from dataclasses import dataclass
 import math
-from Spark.src.algorithm.volatilityModel import predict_volatility, initial_variance
-from Spark.src.algorithm.parkison import calculate_parkison_volatility
+from src.algorithm.volatilityModel import predict_volatility, initial_variance
 
 @dataclass(frozen=True)
 class VolatilityModel:

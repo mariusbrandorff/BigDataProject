@@ -1,3 +1,4 @@
+import json
 import numpy as np
 
 from src.infrastructure.data_loader import fetch_assets
@@ -7,11 +8,39 @@ from pyspark.sql import functions as F
 from pyspark.sql import DataFrame
 import os
 from src.trainer.optimization import fitParameters
+from kafka import KafkaProducer
 
     
 
 
-def trainModels(spark: SparkSession):
+def trainModels(
+    spark: SparkSession,
+    producer: KafkaProducer | None = None,
+    output_topic: str = "volatility_model_out",
+    model_topic: str = "biquote"
+):
+    owns_producer = producer is None
+
+    if producer is None:
+        producer = KafkaProducer(
+            bootstrap_servers=os.getenv("BOOTSTRAP_SERVER", "localhost:9092"),
+            key_serializer=lambda key: str(key).encode("utf-8"),
+            value_serializer=lambda value: json.dumps(value).encode("utf-8")
+        )
+
+    try:
+        return _train_models(spark, producer, output_topic, model_topic)
+    finally:
+        if owns_producer:
+            producer.close()
+
+
+def _train_models(
+    spark: SparkSession,
+    producer: KafkaProducer,
+    output_topic: str,
+    model_topic: str
+):
     print("[TRAINER] Fetching historical data", flush=True)
 
     historicalData = fetch_assets(spark)
@@ -73,7 +102,8 @@ def trainModels(spark: SparkSession):
             continue
 
         model = {
-            "asset_id": asset_id,
+            "id": asset_id,
+            "topic": model_topic,
             "omega": params["omega"],
             "alpha": params["alpha"],
             "beta": params["beta"],
@@ -85,7 +115,12 @@ def trainModels(spark: SparkSession):
 
         print(f"[TRAINER] Model trained: {model}", flush=True)
 
-        # TODO: Publish model to Kafka
+        future = producer.send(output_topic, key=asset_id, value=model)
+        future.get(timeout=10)
+        print(
+            f"[TRAINER] Model published to Kafka topic: {output_topic}",
+            flush=True
+        )
 
     print(
         f"[TRAINER] Training completed. "
@@ -129,7 +164,14 @@ def main():
     
     spark.sparkContext.setLogLevel("INFO")
 
-    trainModels(spark)
+    trainModels(
+        spark,
+        output_topic=os.getenv("MODEL_OUT_TOPIC", "volatility_model_out"),
+        model_topic=os.getenv(
+            "IN_TOPIC",
+            "biquote_out_parquet"
+        ).removesuffix("_out_parquet")
+    )
 
 if __name__ == "__main__":
     main()

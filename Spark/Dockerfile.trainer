@@ -23,7 +23,9 @@ RUN python -m compileall -q src
 
 ENV SPARK_MASTER="local[*]"
 ENV HIVE_METASTORE_URI="thrift://hive-metastore:9083"
+ENV BOOTSTRAP_SERVER="broker:9092"
 ENV IN_TOPIC="biquote_out_parquet"
 ENV OUT_TOPIC="volatility_out"
+ENV MODEL_OUT_TOPIC="volatility_model_out"
 
 ENTRYPOINT ["python", "-m", "src.trainer.main"]
