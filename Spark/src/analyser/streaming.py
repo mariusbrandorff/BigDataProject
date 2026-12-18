@@ -9,7 +9,7 @@ from pyspark.sql import SparkSession, DataFrame
 from pyspark.sql import functions as F
 from pyarrow import parquet as pq
 
-from src.analyser.modelStore import ModelStore, VolatilityModel
+from analyser.modelStore import ModelStore, VolatilityModel
 
 
 analyser = ModelStore()
@@ -24,7 +24,7 @@ from pyspark.sql.types import (
 )
 
 # connect to kafka and get the price data
-PRICE_TOPICS = ["biquote_out_parquet", "openskin_out_parquet", "tcgdex_out_parquet"]
+PRICE_TOPICS = ["biquote_out_parquet"]
 MODEL_TOPIC = ["volatility_model_out"]
 def get_price_data_from_kafka(
     spark: SparkSession,
@@ -58,12 +58,11 @@ def decode_parquet(value: bytes):
 
 # Convert the kafka stream to a DataFrame with the decoded price data
 def decode_price_data(stream: DataFrame) -> DataFrame:
-    
-    return(
+    return (
         stream
-            .withColumn("data", decode_parquet(F.col("value")))
-            .select(F.explode("data").alias("asset"))
-            .select( "asset.*")
+        .withColumn("data", decode_parquet(F.col("value")))
+        .select("topic", F.explode("data").alias("asset"))
+        .select("topic", "asset.*")
     )
     
 def process_batch(batch: DataFrame, batch_id: int):
@@ -78,12 +77,28 @@ def process_batch(batch: DataFrame, batch_id: int):
         )
         .orderBy("partition", "offset")
     )
+    
+    
+    
     # Load models from the batch and update the analyser
     for row in model_data.toLocalIterator():
         if row.value is None:
             continue
         
         data = json.loads(row.value)
+        
+        required_fields = {"id", "omega", "alpha", "beta"}
+
+        missing_fields = required_fields - data.keys()
+
+        if missing_fields:
+            print(
+                f"[ANALYSER] Skipping invalid model. "
+                f"Missing fields: {missing_fields}. "
+                f"Received: {data}",
+                flush=True
+            )
+            continue
         
         model = VolatilityModel(
             omega=data["omega"],
@@ -106,12 +121,13 @@ def process_batch(batch: DataFrame, batch_id: int):
     prices = prices.orderBy("id", "timestamp")
     
     results = []
-    
     for row in prices.toLocalIterator():
-        print(f"Processing {row.id}: high={row.high}, low={row.low}")
         if row.high is None or row.low is None:
             continue
         
+        
+        
+        print(row.asDict(), flush=True)
         topic = row.topic.removesuffix("_out_parquet")
         
         result = analyser.analyse_model(
@@ -126,19 +142,19 @@ def process_batch(batch: DataFrame, batch_id: int):
         
         result["timestamp"] = row.timestamp.isoformat()
         
-        output_topic = f"{topic}_out_volatility"
+        output_topic = f"{topic}_volatility_out"
         results.append((output_topic, row.id, json.dumps(result)))
         
         
-        # Kafka writer
-        if result:
-            output = batch.sparkSession.createDataFrame(results, schema=["topic","key", "value"])
-            (
-                output.write
-                .format("kafka")
-                .option("kafka.bootstrap.servers", "localhost:9092")
-                .save()
-            )
+    # Kafka writer
+    if results:
+        output = batch.sparkSession.createDataFrame(results, schema=["topic","key", "value"])
+        (
+            output.write
+            .format("kafka")
+            .option("kafka.bootstrap.servers", "localhost:9092")
+            .save()
+        )
     print(f"Predictions ready: {len(results)}")
     print(f"Loaded models: {len(analyser.models)}")
     print(f"Available models: {analyser.models}")
