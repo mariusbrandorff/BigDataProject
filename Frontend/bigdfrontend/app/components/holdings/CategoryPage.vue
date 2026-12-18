@@ -33,6 +33,15 @@ const filteredHoldings = computed(() => {
     )
 })
 
+const categoryColor = computed(() => {
+  const colors: Record<HoldingType, string > = {
+    stock: '#60a5fa',
+    pokemon: '#a78bfa',
+    cs: '#d2ac31'
+  }
+  return colors[props.type]
+})
+
 
 const columns: TableColumn<Holding>[] = [
   {
@@ -91,11 +100,18 @@ const totalHoldings = computed(() => holdings.value.length)
         </UCard>
 
         <UCard>
-          <p class="text-sm text-muted">Category</p>
-          <p class="text-2xl font-semibold">
-            {{ title }}
-          </p>
-        </UCard>
+  <p class="text-sm text-muted">Category</p>
+  <p
+    class="text-2xl font-semibold"
+    :style="{ color: categoryColor }"
+  >
+    {{ title }}
+  </p>
+  <div
+    class="h-1 rounded-full mt-3"
+    :style="{ backgroundColor: categoryColor }"
+  />
+</UCard>
       </div>
 
       <!-- Search -->

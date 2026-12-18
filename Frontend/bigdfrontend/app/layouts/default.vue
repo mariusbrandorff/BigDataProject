@@ -6,7 +6,7 @@ const toast = useToast()
 
 const open = ref(false)
 
-const links = [[{
+const links = computed(() => [[{
   label: 'Home',
   icon: 'i-lucide-house',
   to: '/',
@@ -25,34 +25,51 @@ const links = [[{
   icon: 'i-lucide-shapes',
   defaultOpen: true,
   type: 'trigger',
-  children: [{
+  children: [
+    {
     label: 'Stocks & Assets',
     icon: 'i-lucide-circle-dollar-sign',
     to: '/categories/stock',
+    class: route.path.startsWith('/categories/stock')
+          ? '!text-[#60a5fa] [&_svg]:!text-[#60a5fa]'
+          : '',
+    ui: {
+      childLinkIcon: '!text-[#60a5fa]'
+    },
     onSelect: () => {
       open.value = false
     }
-  }, {
+  }, 
+  {
     label: 'Pokémon cards',
     icon: 'i-lucide-playing-cards-fan',
     to: '/categories/pokemon',
+    class: route.path.startsWith('/categories/pokemon')
+          ? '!text-[#a78bfa] [&_svg]:!text-[#a78bfa]'
+          : '',
     onSelect: () => {
       open.value = false
     }
-  }, {
+  }, 
+  {
     label: 'Counter-Strike skin',
     icon: 'i-lucide-crosshair',
     to: '/categories/cs',
+    class: route.path.startsWith('/categories/cs')
+          ? '!text-[#d2ac31] [&_svg]:!text-[#d2ac31]'
+          : '',
     onSelect: () => {
       open.value = false
     }
-  }]
-}]] satisfies NavigationMenuItem[][]
+  }
+  ]
+  }
+]] satisfies NavigationMenuItem[][])
 
 const groups = computed(() => [{
   id: 'links',
   label: 'Go to',
-  items: links.flat()
+  items: links.value.flat()
 }, {
   id: 'code',
   label: 'Code',
@@ -114,14 +131,6 @@ onMounted(async () => {
           orientation="vertical"
           tooltip
           popover
-        />
-
-        <UNavigationMenu
-          :collapsed="collapsed"
-          :items="links[1]"
-          orientation="vertical"
-          tooltip
-          class="mt-auto"
         />
       </template>
 
