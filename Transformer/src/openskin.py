@@ -26,14 +26,22 @@ class OpenSkinTransformer(ATransformer):
                 self.seen.add(key)
 
                 bid = price.get("bid") 
+                high = price.get("max_ask", price.get("ask"))
+                low = price.get("ask")
+
+                highestbid = price.get("highest_bid")
+
                 if bid is None: 
-                    bid = price.get("highest_bid") ##csfloat har highest bid
+                    bid = highestbid ##csfloat har highest bid
+
+                if bid is None and highestbid is None:
+                     bid = (high + low) /2 ##fallback  
 
                 groups.setdefault(source, []).append({
                     "id": item,
                     "bid": bid,
-                    "high": price.get("max_ask", price.get("ask")),
-                    "low": price.get("ask"),
+                    "high": high,
+                    "low": low,
                     "timestamp": timestamp,
                     } 
                 )
