@@ -16,6 +16,30 @@ services:
       hive-init:
         condition: service_completed_successfully
 
+  openskin:
+    build: ./OpenSkin/
+    environment:
+      - BOOTSTRAP_SERVER=broker:9092
+      - HIVE_HOST=hiveserver2:10000
+      - IN_TOPIC=openskin_in
+      - OUT_TOPIC=openskin_out
+    depends_on:
+      - broker
+      - hiveserver2
+      - hive-init
+
+  tcgdex:
+    build: ./TCGDex/
+    environment:
+      - BOOTSTRAP_SERVER=broker:9092
+      - HIVE_HOST=hiveserver2:10000
+      - IN_TOPIC=tcgdex_in
+      - OUT_TOPIC=tcgdex_out
+    depends_on:
+      - broker
+      - hiveserver2
+      - hive-init
+
   transformer:
     build: ./Transformer/
     environment:
@@ -34,9 +58,7 @@ services:
       - TOPICS=biquote,tcgdex,openskin
 
   frontend:
-    build:
-      context: ./Frontend/
-      dockerfile: Dockerfile
+    build: ./Frontend/
     ports:
       - "3000:3000"
     environment:

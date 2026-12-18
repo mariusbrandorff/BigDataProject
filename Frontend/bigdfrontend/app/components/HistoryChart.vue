@@ -48,7 +48,7 @@ console.log('API data:', data.value)
 console.log('API error:', error.value)
 console.log('Fetch status:', status.value)
 
-// Use this when the api endpoint is up and running
+/*// Use this when the api endpoint is up and running
 const {data, error, status} = await useAsyncData<DataRecord[]>(
   `chart-${props.id}`,
   async () => {
@@ -83,7 +83,7 @@ const {data, error, status} = await useAsyncData<DataRecord[]>(
     default: () => []
   }
 )
-
+*/
 const latest = computed(() => data.value?.at(-1))
 
 const chartData = computed(() =>
