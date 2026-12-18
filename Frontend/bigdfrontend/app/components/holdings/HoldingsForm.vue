@@ -12,7 +12,7 @@ const loading = ref(false)
 const toast = useToast()
 
 const types = [
-    { label: 'Stock or Assets', value: 'stock' },
+    { label: 'Stock or Assets', value: 'stocks' },
     { label: 'Pokémon card', value: 'pokemon' },
     { label: 'Counter-Strike skin', value: 'cs' },
 ]

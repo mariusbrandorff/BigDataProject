@@ -32,8 +32,8 @@ const links = computed(() => [[{
     {
     label: 'Stocks & Assets',
     icon: 'i-lucide-circle-dollar-sign',
-    to: '/categories/stock',
-    class: route.path.startsWith('/categories/stock')
+    to: '/categories/stocks',
+    class: route.path.startsWith('/categories/stocks')
           ? '!text-[#60a5fa] [&_svg]:!text-[#60a5fa]'
           : '',
     ui: {

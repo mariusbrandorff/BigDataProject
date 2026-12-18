@@ -1,6 +1,6 @@
 <template>
   <HoldingsCategoryPage
-    type="stock",
+    type="stocks",
     title="Stocks"
   />
 </template>

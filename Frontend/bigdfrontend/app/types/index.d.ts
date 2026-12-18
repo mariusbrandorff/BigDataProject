@@ -2,7 +2,7 @@ import type { AvatarProps } from '@nuxt/ui'
 
 export type UserStatus = 'subscribed' | 'unsubscribed' | 'bounced'
 export type SaleStatus = 'paid' | 'failed' | 'refunded'
-export type HoldingType = 'cs' | 'pokemon' | 'stock'
+export type HoldingType = 'cs' | 'pokemon' | 'stocks'
 export type Period = 'daily' | 'weekly' | 'monthly'
 
 export interface Stat {
