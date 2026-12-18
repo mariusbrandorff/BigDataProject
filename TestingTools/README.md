@@ -14,12 +14,13 @@ venv\Scripts\Activate.ps1
 ```
 ```bash
 # Bash
-source venv/Scripts/activate
+source venv/bin/activate
 ```
 ```bash
 # Fish
 source venv/Scripts/activate.fish
 ```
+(naming differe depending on OS for some reason??)
 
 ### Install requirements
 
@@ -41,7 +42,14 @@ python ./main.py -i ${IN_TOPIC} -o ${OUT_TOPIC}
 ???
 
 
-# New Docker compose
+# New Docker compose¨
+If the `lib` folder is already there with the `postgresql.jar`, delete it and run this:
+```
 mkdir lib
+```
+```
 curl -fL -o lib/postgresql.jar https://jdbc.postgresql.org/download/postgresql-42.7.4.jar
+```
+```
 docker compose up -d
+```

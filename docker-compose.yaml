@@ -17,12 +17,13 @@ services:
   transformer:
     build: ./Transformer/
     environment:
-      - BOOTSTRAP_SERVERS=broker:9092
+      - BOOTSTRAP_SERVERS=broker:29092
       - HDFS_HOST=http://namenode:9870
     depends_on:
       - broker
       - namenode
-
+      - datanode
+    restart: on-failure
 
   kafka-ui:
     image: provectuslabs/kafka-ui
@@ -30,6 +31,15 @@ services:
       - DYNAMIC_CONFIG_ENABLED=true
     ports:
       - 8080:8080
+
+  frontend:
+    build:
+      context: ./Frontend/
+      dockerfile: Dockerfile
+    ports:
+      - "3000:3000"
+    # environment:
+    #   NUXT_PUBLIC_API_BASE: http://backend:8000:/api venter på drengenes service :P      
 
 networks:
   default:
