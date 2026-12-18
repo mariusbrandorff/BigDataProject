@@ -1,11 +1,15 @@
+import os
+
 from pyhive import hive
 from datetime import datetime
 
+hivehost = os.environ.get("HIVE_HOST") or "localhost:10000"
+
 connection = hive.Connection(
-        host="localhost",
-        port=10000,
+        host=hivehost.split(":")[0],
+        port=hivehost.split(":")[1],
         username="hive",
-        database="default",
+        database="default"
     )
     
 cursor = connection.cursor()

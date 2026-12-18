@@ -3,13 +3,12 @@ import asyncio
 from contextlib import ExitStack, contextmanager
 from datetime import date, datetime, timedelta
 import logging
-import os
 from typing import Any, Generator
 from apscheduler.schedulers.blocking import BlockingScheduler
 from apscheduler.triggers.cron import CronTrigger
 from sqlalchemy import ScalarResult, create_engine, select
 from sqlalchemy.orm import Session, sessionmaker
-from sqlalchemy.dialects.postgresql import distinct_on, insert
+from sqlalchemy.dialects.postgresql import insert
 
 from src.logger import setup_logging
 from src.envdefault import EnvDefault
@@ -49,7 +48,7 @@ def get_identifiers(hive_session: Session, cache_session: Session) -> dict[str, 
     for id, identifier in cache_results:
         identifiers[identifier] = id
 
-    hive_query = select(HiveAnalyticsEvent.id, HiveAnalyticsEvent.topic).ext(distinct_on(HiveAnalyticsEvent.id))
+    hive_query = select(HiveAnalyticsEvent.id, HiveAnalyticsEvent.topic).distinct()
     hive_results = hive_session.execute(hive_query).all()
     LOGGER.info(f"Found {len(hive_results)} identifiers in hive.")
 
@@ -59,7 +58,7 @@ def get_identifiers(hive_session: Session, cache_session: Session) -> dict[str, 
             new_identifier = Identifier(identifier=identifier[0], topic=identifier[1])
             cache_session.add(new_identifier)
             cache_session.flush()
-            identifiers[identifier] = new_identifier.id
+            identifiers[identifier[0]] = new_identifier.id
             identifiers_added.append(new_identifier)
 
     LOGGER.info(
@@ -123,7 +122,7 @@ def insert_batch(cache_session: Session, batch: list[dict[str, Any]]) -> int:
 
 
 # region Job
-async def job(ns: argparse.Namespace):
+def job(ns: argparse.Namespace):
     # make argument for cutoff duration
     cutoff = datetime.now() - timedelta(days=100)
 
@@ -173,7 +172,7 @@ async def job(ns: argparse.Namespace):
 # region Main
 
 
-async def main(instant: bool = False):
+def main(instant: bool = False):
     parser = argparse.ArgumentParser(description="Run the job on a schedule.")
     parser.add_argument(
         "--schedule",
@@ -181,7 +180,7 @@ async def main(instant: bool = False):
         envvar="SCHEDULE",
         type=str,
         help="Cron expression for scheduling the job.",
-        default="*/5 * * * *",  # Default to every 5 minutes
+        default="*/1 * * * *",  # Default to every 5 minutes
     )
     parser.add_argument(
         "--hive-host",
@@ -208,16 +207,16 @@ async def main(instant: bool = False):
     args = parser.parse_args()
 
     if instant:
-        await job(args)
+        job(args)
         return
 
     scheduler = BlockingScheduler()
     trigger = CronTrigger.from_crontab(args.schedule)
-    scheduler.add_job(asyncio.run, trigger, [job])
+    scheduler.add_job(job, trigger, [args])
     scheduler.start()
 
 
 if __name__ == "__main__":
-    asyncio.run(main(True))
+    main()
 
 # endregion

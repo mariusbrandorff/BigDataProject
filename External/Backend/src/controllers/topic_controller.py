@@ -1,7 +1,7 @@
 from abc import abstractmethod
 from datetime import date, datetime, timedelta
 from dateutil.relativedelta import relativedelta
-from typing import Annotated
+from typing import Annotated, Sequence
 
 from sqlalchemy import and_, select
 
@@ -10,7 +10,8 @@ from litestar.di import NamedDependency
 from litestar.exceptions import HTTPException, ValidationException
 from litestar.params import FromPath, FromQuery, QueryParameter
 from kafka import KafkaProducer
-from src.controllers.dto import AnalyticsEventDTO
+from sqlalchemy.engine.row import Row
+from src.controllers.dto import AnalyticsEventDTO, IdentifierDTO
 from app import AsyncSession
 
 from src.shared.models.cache import AnalyticsEvent, Identifier
@@ -20,9 +21,10 @@ class TopicController(Controller):
     topic: str | None = None
 
 
-    @get("/")
-    async def all_ids(self, transaction: NamedDependency[AsyncSession]):
+    @get("/", return_dto=IdentifierDTO)
+    async def all_ids(self, transaction: NamedDependency[AsyncSession]) -> list[Identifier]:
         query = select(Identifier)
+        return list((await transaction.execute(query)).scalars().all())
 
     
     @get("/{id:str}/history", return_dto=AnalyticsEventDTO)

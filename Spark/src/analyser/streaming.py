@@ -2,14 +2,13 @@ import io
 import json
 import os
 
-from pandas import DataFrame
-from pyspark import SparkContext
-from pyspark.streaming import StreamingContext
+
 from pyspark.sql import SparkSession, DataFrame
 from pyspark.sql import functions as F
 from pyarrow import parquet as pq
+from kafka.admin import KafkaAdminClient, NewTopic
 
-from analyser.modelStore import ModelStore, VolatilityModel
+from src.analyser.modelStore import ModelStore, VolatilityModel
 
 
 analyser = ModelStore()
@@ -33,6 +32,42 @@ except Exception as e:
 PRICE_TOPICS = [f"{x}_out_parquet" for x in TOPICS]
 # PRICE_TOPICS = ["biquote_out_parquet", "openskin_out_parquet", "tcgdex_out_parquet"]
 MODEL_TOPIC = ["volatility_model_out"]
+
+OUTPUT_TOPICS = [f"{x}_out_volatility" for x in TOPICS]
+
+def create_topics(bootstrap_server: str):
+    admin = KafkaAdminClient(
+        bootstrap_servers=bootstrap_server
+    )
+    try:
+        existing_topics = set(admin.list_topics())
+        required_topics = PRICE_TOPICS + MODEL_TOPIC + OUTPUT_TOPICS
+
+        new_topics = [
+            NewTopic(
+                name=topic,
+                num_partitions=3,
+                replication_factor=1
+            )
+            for topic in required_topics
+            if topic not in existing_topics
+        ]
+
+        if new_topics:
+            admin.create_topics(new_topics=new_topics)
+            print(
+                f"[ANALYSER] Requested creation of topics: "
+                f"{[topic.name for topic in new_topics]}",
+                flush=True
+            )
+
+        else:
+            print("[ANALYSER] All required topics already exist")
+
+    finally:
+        admin.close()
+        
+
 def get_price_data_from_kafka(
     spark: SparkSession,
     bootstrap_server: str

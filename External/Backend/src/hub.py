@@ -15,6 +15,11 @@ class HubMessage:
 
 class Hub:
 
+    bootstrap_servers: str
+
+    def __init__(self, bootstrap_servers: str) -> None:
+        self.bootstrap_servers = bootstrap_servers
+
     queues: list[Queue[HubMessage]] = []
 
     def subscribe(self) -> Queue[HubMessage]:
@@ -23,7 +28,7 @@ class Hub:
         return queue
 
     async def run(self):
-        consumer = KafkaConsumer("biquote_out_parquet", "tcgdex_out_parquet", "openskin_out_parquet", bootstrap_servers="localhost:9092")
+        consumer = KafkaConsumer("biquote_out_parquet", "tcgdex_out_parquet", "openskin_out_parquet", bootstrap_servers=self.bootstrap_servers)
 
         while True:
             batch: dict[TopicPartition, list[ConsumerRecord]] = consumer.poll(timeout_ms=1000)

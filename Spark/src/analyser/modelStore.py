@@ -1,6 +1,6 @@
 from dataclasses import dataclass
 import math
-from algorithm.volatilityModel import predict_volatility, initial_variance
+from src.algorithm.volatilityModel import predict_volatility, initial_variance
 
 @dataclass(frozen=True)
 class VolatilityModel:

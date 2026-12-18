@@ -1,8 +1,9 @@
 from argparse import ArgumentParser
 
 from src.envdefault import EnvDefault
-from streaming import get_price_data_from_kafka, process_batch
+from src.analyser.streaming import get_price_data_from_kafka, process_batch
 from pyspark.sql import SparkSession
+import os
 
 
 def main():
@@ -21,7 +22,9 @@ def main():
     # Initialize SparkSession and uses Hive v4.1.0
     spark = SparkSession.builder\
                         .appName("VolatilityAnalysis")\
+                        .master(os.getenv("SPARK_MASTER", "local[*]"))\
                         .config("spark.jars.packages", "org.apache.spark:spark-sql-kafka-0-10_2.13:4.3.0")\
+                        .config("spark.sql.shuffle.partitions", "4")\
                         .getOrCreate()
                             
 

@@ -1,3 +1,4 @@
+from argparse import ArgumentParser
 from contextlib import asynccontextmanager
 from collections.abc import AsyncGenerator
 import os
@@ -16,6 +17,7 @@ from litestar.plugins.sqlalchemy import SQLAlchemySerializationPlugin
 
 from kafka import KafkaProducer
 
+from src.envdefault import EnvDefault
 from src.hub import Hub
 from src.controllers.live_controller import LiveController
 from src.controllers.biquote_controller import BiquoteController
@@ -28,12 +30,14 @@ class Base(DeclarativeBase): ...
 async def root() -> dict[str, str]:
     return {"message": "Hello, World!"}
 
+cache_connection_string = os.environ.get("CACHE_CONNECTION_STRING") or "postgresql+asyncpg://postgres:postgres@localhost:5432/analytics"
+bootstrap_servers = os.environ.get("BOOTSTRAP_SERVERS") or "localhost:9092"
 
 @asynccontextmanager
 async def db_connection(app: Litestar) -> AsyncGenerator[None, None]:
     engine = getattr(app.state, "engine", None)
     if engine is None:
-        cache_string = os.environ.get("CACHE_CONNECTION_STRING") or "postgresql+asyncpg://postgres:postgres@localhost:5432/analytics"
+        cache_string = cache_connection_string
         engine = create_async_engine(cache_string, echo=True)
         app.state.engine = engine
 
@@ -50,8 +54,7 @@ async def db_connection(app: Litestar) -> AsyncGenerator[None, None]:
 async def kafka_producer_connection(app: Litestar) -> AsyncGenerator[None, None]:
     producer = getattr(app.state, "producer", None)
     if producer is None:
-        kafka_host = os.environ.get("BOOTSTRAP_SERVERS") or "localhost:9092"
-        producer = KafkaProducer(bootstrap_servers=kafka_host)
+        producer = KafkaProducer(bootstrap_servers=bootstrap_servers)
         app.state.producer = producer
     try:
         yield
@@ -62,7 +65,7 @@ async def kafka_producer_connection(app: Litestar) -> AsyncGenerator[None, None]
 async def hub_connection(app: Litestar) -> AsyncGenerator[None, None]:
     hub = getattr(app.state, "hub", None)
     if hub is None:
-        hub = Hub()
+        hub = Hub(bootstrap_servers)
         app.state.hub = hub
     try:
         Thread(target=lambda: anyio.run(hub.run)).start()
