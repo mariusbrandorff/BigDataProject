@@ -19,7 +19,7 @@ services:
   openskin:
     build: ./OpenSkin/
     environment:
-      - BOOTSTRAP_SERVER=broker:9092
+      - BOOTSTRAP_SERVER=broker:29092
       - HIVE_HOST=hiveserver2:10000
       - IN_TOPIC=openskin_in
       - OUT_TOPIC=openskin_out
@@ -31,7 +31,7 @@ services:
   tcgdex:
     build: ./TCGDex/
     environment:
-      - BOOTSTRAP_SERVER=broker:9092
+      - BOOTSTRAP_SERVER=broker:29092
       - HIVE_HOST=hiveserver2:10000
       - IN_TOPIC=tcgdex_in
       - OUT_TOPIC=tcgdex_out
