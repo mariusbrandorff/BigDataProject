@@ -1,0 +1,33 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+# Needs ConfigMaps from ./create-configmaps.sh first (hadoop-conf, hive-conf, postgres-init, hive-init-sql).
+resources:
+  - Secrets/secrets.yaml
+  # Data
+  - Data/Kafka/kafka.yaml
+  - Data/HDFS/namenode.yaml
+  - Data/HDFS/datanode.yaml
+  - Data/HDFS/hdfs-init-job.yaml
+  - Data/Postgres/postgresql.yaml
+  - Data/Hive/hive-metastore.yaml
+  - Data/Hive/hiveserver2.yaml
+  - Data/Hive/hive-init-job.yaml
+  # Services
+  - Services/Biquote/biquote.yaml
+  - Services/OpenSkin/openskin.yaml
+  - Services/TCGDex/tcgdex.yaml
+  - Services/Transformer/transformer.yaml
+  - Services/Spark/spark-analyser.yaml
+  - Services/Spark/spark-trainer.yaml
+  - Services/Cache/cache.yaml
+  - Services/Backend/backend.yaml
+  - Services/Frontend/frontend.yaml
+  # Tools
+  - Tools/KafkaUI/kafka-ui.yaml
+
+# Point the built images at your registry in one place:
+# images:
+#   - name: bigdata/biquote
+#     newName: ghcr.io/<you>/biquote
+#     newTag: latest

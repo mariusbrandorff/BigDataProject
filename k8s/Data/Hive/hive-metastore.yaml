@@ -1,0 +1,63 @@
+# ConfigMaps "hadoop-conf" and "hive-conf" are created from ./conf by create-configmaps.sh
+apiVersion: v1
+kind: Service
+metadata:
+  name: hive-metastore
+  labels: {app: hive-metastore}
+spec:
+  selector: {app: hive-metastore}
+  ports:
+    - {name: thrift, port: 9083, targetPort: 9083}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: hive-metastore
+  labels: {app: hive-metastore}
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: hive-metastore}
+  template:
+    metadata:
+      labels: {app: hive-metastore}
+    spec:
+      initContainers:
+        - name: wait-for-deps
+          image: busybox:1.36
+          command: ["sh", "-c"]
+          args:
+            - |
+              for hp in postgresql:5432 namenode:8020; do
+                until nc -z -w2 ${hp%%:*} ${hp##*:}; do echo "waiting for $hp"; sleep 3; done
+              done
+        # Replaces the ./lib/postgresql.jar bind mount from compose
+        - name: fetch-postgres-driver
+          image: curlimages/curl:8.8.0
+          command: ["sh", "-c", "curl -fsSL -o /drivers/postgresql.jar https://repo1.maven.org/maven2/org/postgresql/postgresql/42.7.3/postgresql-42.7.3.jar"]
+          volumeMounts:
+            - {name: drivers, mountPath: /drivers}
+      containers:
+        - name: metastore
+          image: apache/hive:4.2.1
+          env:
+            - {name: SERVICE_NAME, value: metastore}
+            - {name: DB_DRIVER, value: postgres}
+            - {name: HIVE_CUSTOM_CONF_DIR, value: /hive_conf}
+          ports:
+            - {containerPort: 9083, name: thrift}
+          readinessProbe:
+            tcpSocket: {port: 9083}
+            periodSeconds: 5
+            failureThreshold: 60
+          volumeMounts:
+            - {name: hive-conf, mountPath: /hive_conf, readOnly: true}
+            - {name: drivers, mountPath: /opt/hive/lib/postgresql.jar, subPath: postgresql.jar, readOnly: true}
+      volumes:
+        - name: drivers
+          emptyDir: {}
+        - name: hive-conf
+          projected:
+            sources:
+              - configMap: {name: hadoop-conf}
+              - configMap: {name: hive-conf}

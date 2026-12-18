@@ -1,0 +1,56 @@
+# ConfigMap "hadoop-conf" (core-site.xml, hdfs-site.xml) is created from ./conf by create-configmaps.sh
+apiVersion: v1
+kind: Service
+metadata:
+  name: namenode
+  labels: {app: namenode}
+spec:
+  selector: {app: namenode}
+  ports:
+    - {name: web, port: 9870, targetPort: 9870}
+    - {name: rpc, port: 8020, targetPort: 8020}
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: namenode
+spec:
+  serviceName: namenode
+  replicas: 1
+  selector:
+    matchLabels: {app: namenode}
+  template:
+    metadata:
+      labels: {app: namenode}
+    spec:
+      containers:
+        - name: namenode
+          image: apache/hadoop:3.3.6
+          securityContext: {runAsUser: 0}
+          command:
+            - bash
+            - -c
+            - |
+              [ -d /hadoop/dfs/name/current ] || hdfs namenode -format -nonInteractive;
+              exec hdfs namenode
+          ports:
+            - {containerPort: 9870, name: web}
+            - {containerPort: 8020, name: rpc}
+          readinessProbe:
+            tcpSocket: {port: 8020}
+            initialDelaySeconds: 15
+            periodSeconds: 10
+          volumeMounts:
+            - {name: hadoop-conf, mountPath: /opt/hadoop/etc/hadoop/core-site.xml, subPath: core-site.xml, readOnly: true}
+            - {name: hadoop-conf, mountPath: /opt/hadoop/etc/hadoop/hdfs-site.xml, subPath: hdfs-site.xml, readOnly: true}
+            - {name: nn-data, mountPath: /hadoop/dfs/name}
+      volumes:
+        - name: hadoop-conf
+          configMap: {name: hadoop-conf}
+  volumeClaimTemplates:
+    - metadata:
+        name: nn-data
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests: {storage: 2Gi}
