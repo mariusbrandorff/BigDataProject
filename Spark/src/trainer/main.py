@@ -17,9 +17,12 @@ def trainModels(
     spark: SparkSession,
     producer: KafkaProducer | None = None,
     output_topic: str = "volatility_model_out",
-    model_topic: str = "biquote"
+    topics: list[str] | None = None
 ):
     owns_producer = producer is None
+    # Fallback
+    if topics is None:
+        topics = ["biquote", "openskin", "tcgdex"]
 
     if producer is None:
         producer = KafkaProducer(
@@ -29,7 +32,7 @@ def trainModels(
         )
 
     try:
-        return _train_models(spark, producer, output_topic, model_topic)
+        return _train_models(spark, producer, output_topic, topics)
     finally:
         if owns_producer:
             producer.close()
@@ -39,26 +42,29 @@ def _train_models(
     spark: SparkSession,
     producer: KafkaProducer,
     output_topic: str,
-    model_topic: str
+    topics: list[str]
 ):
     print("[TRAINER] Fetching historical data", flush=True)
 
-    historicalData = fetch_assets(spark)
+    historicalData = fetch_assets(spark).filter(
+        F.col("topic").isin(topics)
+    )
 
     observations = aggregrate_fixed_time_windows(historicalData)
 
-    assetIds = historicalData.select("id").distinct().collect()
+    assetIds = historicalData.select("topic","id").distinct().collect()
 
     trained_models = []
 
     for row in assetIds:
         asset_id = row["id"]
+        topic = row["topic"]
 
         print(f"[TRAINER] Training asset: {asset_id}", flush=True)
 
         assetObservations = (
             observations
-            .filter(F.col("id") == asset_id)
+            .filter((F.col("id") == asset_id) & (F.col("topic") == topic))
             .orderBy("timestamp")
         )
 
@@ -103,7 +109,7 @@ def _train_models(
 
         model = {
             "id": asset_id,
-            "topic": model_topic,
+            "topic": topic,
             "omega": params["omega"],
             "alpha": params["alpha"],
             "beta": params["beta"],
@@ -121,7 +127,7 @@ def _train_models(
             flush=True
         )
         
-        future = producer.send(output_topic, key=asset_id, value=model)
+        future = producer.send(output_topic, key=f"{topic}:{asset_id}", value=model)
         future.get(timeout=10)
         print(
             f"[TRAINER] Model published to Kafka topic: {output_topic}",
@@ -140,10 +146,11 @@ def _train_models(
 # Aggregate the data into fixed time windows (e.g., 1 hour) and calculate average low and high prices for each window
 def aggregrate_fixed_time_windows(df: DataFrame) -> DataFrame:
     windowDuration = "1 minute"
-    return df.groupBy("id", F.window("timestamp", windowDuration)).agg(
+    return df.groupBy("topic","id", F.window("timestamp", windowDuration)).agg(
         F.max("high").alias("high"),
-        F.min("low").alias("low"),
+        F.min("low").alias("low")
     ).select(
+        "topic",
         "id",
         F.col("window.start").alias("timestamp"),
         "high",
@@ -159,7 +166,7 @@ def main():
     .master(os.getenv("SPARK_MASTER", "local[*]"))
     .config(
         "spark.hadoop.hive.metastore.uris",
-        os.getenv("HIVE_METASTORE_URI", "thrift://hive-metastore:9083")
+        os.getenv("HIVE_METASTORE_URI", "thrift://localhost:9083")
     )
     .config("spark.sql.hive.metastore.version", "4.1.0")
     .config("spark.sql.hive.metastore.jars", "maven")
@@ -170,13 +177,22 @@ def main():
     
     spark.sparkContext.setLogLevel("INFO")
 
+    topics = [
+    x.strip()
+    for x in os.getenv(
+        "TOPICS",
+        "biquote,openskin,tcgdex"
+    ).split(",")
+    if x.strip()
+]
+
     trainModels(
         spark,
-        output_topic=os.getenv("MODEL_OUT_TOPIC", "volatility_model_out"),
-        model_topic=os.getenv(
-            "IN_TOPIC",
-            "biquote_out_parquet"
-        ).removesuffix("_out_parquet")
+        output_topic=os.getenv(
+            "MODEL_OUT_TOPIC",
+            "volatility_model_out"
+        ),
+        topics=topics
     )
 
 if __name__ == "__main__":

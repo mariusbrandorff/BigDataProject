@@ -66,6 +66,15 @@ services:
       - BOOTSTRAP_SERVERS=broker:29092
       - TOPICS=biquote,tcgdex,openskin
 
+  spark-trainer:
+    build:
+      context: ./Spark/
+      dockerfile: Dockerfile.trainer
+    environment:
+      - BOOTSTRAP_SERVER=broker:29092
+      - TOPICS=biquote,tcgdex,openskin
+      - HIVE_METASTORE_URI=tthrift://hive-metastore:9083
+
   frontend:
     build: ./Frontend/
     ports:
