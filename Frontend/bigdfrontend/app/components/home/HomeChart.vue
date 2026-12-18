@@ -15,11 +15,26 @@ type PriceHistory = {
     records: HoldingPrice[]
 }
 
+/*
 const { data: holdings, error: holdingsError } = await useFetch<Holding[]>(
     '/api/holdings',
     {
         default: () => []
     }
+)*/
+
+const {data, statusAPI, errorAPI} = await useAsyncData<Holding[]>(
+  `all-holdings`,
+  () => $fetch<Holding[]>(
+    `api/holdings/index`
+  ),
+  {
+    default: () => []
+  }
+)
+
+const holdings = computed(() => 
+    data.value.filter(holding => holding.type === props.type)
 )
 
 const {

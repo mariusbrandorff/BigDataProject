@@ -1,8 +1,11 @@
 <script setup lang="ts">
 import type { NavigationMenuItem } from '@nuxt/ui'
+import NewHolding from '~/components/holdings/NewHolding.vue'
 
 const route = useRoute()
 const toast = useToast()
+
+const { isOpen } = useHoldingsSliderover()
 
 const open = ref(false)
 
@@ -125,6 +128,8 @@ onMounted(async () => {
       <template #default="{ collapsed }">
         <UDashboardSearchButton :collapsed="collapsed" class="bg-transparent ring-default" />
 
+        <NewHolding :collapsed="collapsed" />
+
         <UNavigationMenu
           :collapsed="collapsed"
           :items="links[0]"
@@ -138,11 +143,17 @@ onMounted(async () => {
         <UserMenu :collapsed="collapsed" />
       </template>
     </UDashboardSidebar>
-
     <UDashboardSearch :groups="groups" />
 
     <slot />
-
-    <NotificationsSlideover />
+    <USlideover
+      v-model:open="isOpen"
+      title="New Holding"
+      description="Add a new holding to your collection."
+    >
+      <template #body>
+        <HoldingsForm @success="isOpen = false" />
+      </template>
+    </USlideover>
   </UDashboardGroup>
 </template>

@@ -8,14 +8,26 @@ const UDropdownMenu = resolveComponent('UDropdownMenu')
 const table = useTemplateRef('table')
 
 const props = defineProps<{
-    type: HoldingType
-    title: string
+  id: string
+  type: HoldingType
+  title: string
 }>()
 
+/* // For mock data
 const { data, status } = await useFetch<Holding[]>('/api/holdings', {
   lazy: true,
   default: () => []
-})
+})*/
+
+const {data, status, error} = await useAsyncData<Holding[]>(
+  `all-holdings`,
+  () => $fetch<Holding[]>(
+    `api/holdings/index`
+  ),
+  {
+    default: () => []
+  }
+)
 
 const holdings = computed(() => 
     data.value.filter(holding => holding.type === props.type)
@@ -65,7 +77,12 @@ const columns: TableColumn<Holding>[] = [
           color: 'neutral',
           variant: 'ghost',
           trailingIcon: 'i-lucide-arrow-up-right',
-          onClick: () => navigateTo(`/holdings/${row.original.id}/holding`)
+          onClick: () => navigateTo({
+            path: `/holdings/${row.original.id}/holding`,
+            query: {
+              type: row.original.type
+            }
+          })
         })
         )
     }

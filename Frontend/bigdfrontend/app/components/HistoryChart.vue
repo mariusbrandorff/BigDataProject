@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { eachDayOfInterval, eachWeekOfInterval, eachMonthOfInterval, format } from 'date-fns'
-import type { Period, Range, Holding, HoldingPrice, HoldingHistory } from '~/types'
+import type { Period, Range, Holding, HoldingPrice, HoldingHistory, HoldingType } from '~/types'
 
 const props = defineProps<{
   id: string
+  type: HoldingType
   period: Period
   range: Range
 }>()
@@ -34,7 +35,7 @@ const formatDate = (date: Date): string => {
   })[props.period]
 }
 
-// This is only for mock data
+/*// This is only for mock data
 const {data, status, error} = await useFetch<HoldingPrice[]>(
   () => `/api/holdingPrice`,
   {
@@ -47,47 +48,46 @@ console.log('Holding ID:', props.id)
 console.log('API data:', data.value)
 console.log('API error:', error.value)
 console.log('Fetch status:', status.value)
+*/
 
-/*// Use this when the api endpoint is up and running
+// Use this when the api endpoint is up and running
 const {data, error, status} = await useAsyncData<DataRecord[]>(
-  `chart-${props.id}`,
-  async () => {
-    const records = await $fetch<ApiPriceRecord[]>(
-      `/api/${props.id}/history`, // TODO: get right api
+  `chart-${props.type}-${props.id}`,
+  () => $fetch<ApiPriceRecord[]>(
+      `/api/holdings/${encodeURIComponent(props.id)}/price`,
       {
         query: {
-          start: props.range.start,
-          end: props.range.end
+          type: props.type
         }
       }
-    )
-    const sortedRecords = [...records].sort(
-      (a,b) =>
-        new Date(a.timestamp).getTime() -
-        new Date(b.timestamp).getTime()
-    )
-    return sortedRecords.map(record => ({
-      date: formatDate(new Date(record.timestamp)),
-      timestamp: record.timestamp,
-      high: record.high,
-      low: record.low,
-      bid: record.bid
-    }))
-  },
+  ),
   {
     watch: [
       () => props.id,
-      () => props.period,
-      () => props.range
+      () => props.type
     ],
     default: () => []
   }
 )
-*/
+
+// Logs for debugging
+console.log('Holding ID:', props.id)
+console.log('API data:', data.value)
+console.log('API error:', error.value)
+console.log('Fetch status:', status.value)
+
+const sortedRecords = computed(() =>
+  [...records].sort(
+    (a,b) =>
+      new Date(a.timestamp).getTime() -
+      new Date(b.timestamp).getTime()
+  )
+)
+
 const latest = computed(() => data.value?.at(-1))
 
 const chartData = computed(() =>
-  (data.value ?? []).map(record => ({
+  sortedRecords.value.map(record => ({
     date: formatDate(new Date(record.timestamp)),
     timestamp: record.timestamp,
     high: record.high,

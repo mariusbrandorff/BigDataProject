@@ -1,9 +1,20 @@
 <script setup lang="ts">
 import type { Holding } from '~/types'
 
+/* // For mock data
 const { data: holdings } = await useFetch<Holding[]>('/api/holdings', {
     default: () => []
-})
+})*/
+
+const {data: holdings, status, error} = await useAsyncData<Holding[]>(
+  `all-holdings`,
+  () => $fetch<Holding[]>(
+    `api/holdings/index`
+  ),
+  {
+    default: () => []
+  }
+)
 
 const stats = computed(() => [
     {

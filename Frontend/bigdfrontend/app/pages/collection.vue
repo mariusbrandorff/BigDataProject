@@ -28,10 +28,25 @@ const pagination = ref({
   pageSize: 10
 })
 
+/*
 const { data, status } = await useFetch<Holding[]>('/api/holdings', {
   lazy: true,
   default: () => []
-})
+})*/
+
+const {data, status, error} = await useAsyncData<Holding[]>(
+  `all-holdings`,
+  () => $fetch<Holding[]>(
+    `api/holdings/index`
+  ),
+  {
+    default: () => []
+  }
+)
+
+const holdings = computed(() => 
+    data.value.filter(holding => holding.type === props.type)
+)
 
 const search = computed({
   get: (): string => {
@@ -94,7 +109,12 @@ function getRowItems(row: Row<Holding>) {
       label: 'View price history',
       icon: 'i-lucide-chart-line',
       onSelect() {
-        navigateTo(`/holdings/${row.original.id}/holding`)
+        navigateTo({
+            path: `/holdings/${row.original.id}/holding`,
+            query: {
+              type: row.original.type
+            }
+        })      
       }
     },
     {

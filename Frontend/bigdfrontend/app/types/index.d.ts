@@ -5,22 +5,6 @@ export type SaleStatus = 'paid' | 'failed' | 'refunded'
 export type HoldingType = 'cs' | 'pokemon' | 'stock'
 export type Period = 'daily' | 'weekly' | 'monthly'
 
-export interface User {
-  id: number
-  name: string
-  email: string
-  avatar?: AvatarProps
-  status: UserStatus
-  location: string
-}
-
-export interface Member {
-  name: string
-  username: string
-  role: 'member' | 'owner'
-  avatar: AvatarProps
-}
-
 export interface Stat {
   title: string
   icon: string

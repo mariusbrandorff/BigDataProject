@@ -1,29 +1,26 @@
-import { HoldingType } from "~/types"
+import { HoldingType, HoldingHistory } from "~/types"
 import { topicRoutes } from "~~/server/utils/topicRoutes"
 
 export default defineEventHandler(async (event) => {
     const config = useRuntimeConfig(event)
 
     const id = getRouterParam(event, 'id')
-    const type = getQuery(event).type as HoldingType
     const query = getQuery(event)
+    const type = query.type as HoldingType
 
-    if (!id || !type) {
+    const types: HoldingType[] = ['stock', 'cs', 'pokemon']
+
+    if (!id || !type || !types.includes(type)) {
         throw createError({
             statusCode: 400,
             statusMessage: 'Missing holding ID or holding type'
         })
     }
 
-    // "/{id:str}/history"
-    return await $fetch(
-        `${config.apiBase}${topicRoutes[type]}/${encodeURIComponent(id)}/history`, 
-        {
-            query: {
-                from: query.from,
-                to: query.to,
-                source: query.source
-            }
-        }
+    const record = await $fetch<HoldingHistory>(
+        `${config.apiBase}/${encodeURIComponent(id)}/history`
     )
+
+    return record
+
 })
