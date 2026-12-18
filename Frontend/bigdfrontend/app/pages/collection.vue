@@ -66,10 +66,10 @@ const typeLabels: Record<HoldingType, string> = {
   stock: 'Stocks'
 }
 
-const typeColors: Record<HoldingType, 'info' | 'warning' | 'success'> = {
-  cs: 'info',
-  pokemon: 'warning',
-  stock: 'success'
+const typeColors: Record<HoldingType, string> = {
+  cs: '#d2ac31',
+  pokemon: '#a78bfa',
+  stock: '#60a5fa'
 }
 
 function getRowItems(row: Row<Holding>) {
@@ -149,10 +149,16 @@ const columns: TableColumn<Holding>[] = [
     header: 'Category',
     filterFn: 'equals',
     cell: ({ row }) => {
-      return h(UBadge, {
-        color: typeColors[row.original.type],
-        variant: 'subtle'
-      }, () => typeLabels[row.original.type])
+      const color = typeColors[row.original.type]
+
+      return h('span', {
+        class: 'inline-flex items-center rounded-md px-2 py-1 text-xs font-medium border',
+        style: {
+          backgroundColor: `${color}20`,
+          color,
+          borderColor: `${color}50`
+        }
+      }, typeLabels[row.original.type])
     }
   },
 
