@@ -17,7 +17,7 @@ export default defineEventHandler(async (event) => {
     }
 
     await $fetch(
-        `${config.apiBase}/${encodeURIComponent(type)}/${encodeURIComponent(id)}`,
+        `${config.public.apiBase}/${encodeURIComponent(type)}/${encodeURIComponent(id)}`,
         {
             method: `POST`
         }

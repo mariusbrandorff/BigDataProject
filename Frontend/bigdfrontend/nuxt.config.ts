@@ -11,6 +11,12 @@ export default defineNuxtConfig({
     enabled: true
   },
 
+  runtimeConfig: {
+	public: {
+		apiBase: 'localhost'
+	}
+  },
+
   css: ['~/assets/css/main.css'],
 
   ui: {

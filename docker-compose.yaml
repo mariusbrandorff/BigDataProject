@@ -80,7 +80,7 @@ services:
     ports:
       - "3000:3000"
     environment:
-      NUXT_PUBLIC_API_BASE: http://backend:80/api 
+      - NUXT_PUBLIC_API_BASE=http://backend:80
     depends_on:
       - backend
     networks:
