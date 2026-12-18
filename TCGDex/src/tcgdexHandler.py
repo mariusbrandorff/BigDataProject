@@ -50,7 +50,7 @@ class TCGDexHandler:
         """Returns the avro schema. If any changes have been made since last return, it loads the new schema."""
         if self._schema is None:
             schema_path = Path(__file__).parent / "pokemonSchema.avsc"
-            schema_str = schema_path.read_text(encoding=("uft-8"))
+            schema_str = schema_path.read_text(encoding=("utf-8"))
 
             #self._schema = avro.schema.parse(open("pokemonSchema.avsc").read())
             self._schema = avro.schema.parse(schema_str)

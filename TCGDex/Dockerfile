@@ -1,25 +1,19 @@
 FROM python:3.14.10-slim-trixie AS builder
 
+WORKDIR /app
+
 COPY ./requirements.txt ./
 
-RUN pip install -r requirements.txt
+RUN --mount=type=cache,mode=0755,target=/root/.cache/pip pip install -r requirements.txt
 
-# Copy src after requirements, as src cna change without requirements. (Lets docker cache properly)
 COPY ./src ./
 
-RUN python -m py_compile main.py
+RUN python -m compileall -q .
 
-FROM python:3.14.10-slim-trixie AS runner
-COPY --from=builder /__pycache__/main.cpython-314.pyc ./main.pyc
-
-COPY ./requirements.txt ./
-RUN pip install -r requirements.txt
-
-
-ENV SCHEDULE="* * * * *"
-ENV TOPIC_LISTEN="new_card"
-ENV TOPIC_SHOUT="tcg"
+ENV IN_TOPIC="tcgdex_in"
+ENV OUT_TOPIC="tcgdex_out"
+ENV PYTHONUNBUFFERED=1
 
 
 
-ENTRYPOINT [ "python", "main.pyc" ]
+ENTRYPOINT [ "python", "main.py" ]

@@ -5,7 +5,7 @@ connection = hive.Connection(
         host="localhost",
         port=10000,
         username="hive",
-        database="default"
+        database="default",
     )
     
 cursor = connection.cursor()
@@ -13,18 +13,18 @@ cursor = connection.cursor()
 def create_tables():
     
     # Pokemon cards table
-    cursor.execute("""
-                    CREATE TABLE IF NOT EXISTS pokemonCards
-                    ROW FORMAT SERDE
-                        'org.apache.hadoop.hive.serde2.avro.AvroSerDe'
-                    STORED AS INPUTFORMAT
-                        'org.apache.hadoop.hive.ql.io.avro.AvroContainerInputFormat'
-                    OUTPUTFORMAT
-                        'org.apache.hadoop.hive.ql.io.avro.AvroContainerOutputFormat'
-                    TBLPROPERTIES (
-                        'avro.schema.url'='file:///tmp/pokemonSchema.avsc'
-                    )
-        """)
+    # cursor.execute("""
+    #                 CREATE TABLE IF NOT EXISTS pokemonCards
+    #                 ROW FORMAT SERDE
+    #                     'org.apache.hadoop.hive.serde2.avro.AvroSerDe'
+    #                 STORED AS INPUTFORMAT
+    #                     'org.apache.hadoop.hive.ql.io.avro.AvroContainerInputFormat'
+    #                 OUTPUTFORMAT
+    #                     'org.apache.hadoop.hive.ql.io.avro.AvroContainerOutputFormat'
+    #                 TBLPROPERTIES (
+    #                     'avro.schema.url'='file:///tmp/pokemonSchema.avsc'
+    #                 )
+    #     """)
     # Tracked cards table        
     cursor.execute("""
             CREATE TABLE IF NOT EXISTS trackedCards(
@@ -52,7 +52,6 @@ def get_tracked_cards_hdfs():
     """)
     
     tracked_cards = cursor.fetchall()
-    print("kakao")
     
     return tracked_cards
 
