@@ -46,7 +46,9 @@ def _train_models(
 ):
     print("[TRAINER] Fetching historical data", flush=True)
 
-    historicalData = fetch_assets(spark).filter(F.col("topic"))
+    historicalData = fetch_assets(spark).filter(
+        F.col("topic").isin(topics)
+    )
 
     observations = aggregrate_fixed_time_windows(historicalData)
 
@@ -145,9 +147,6 @@ def _train_models(
 def aggregrate_fixed_time_windows(df: DataFrame) -> DataFrame:
     windowDuration = "1 minute"
     return df.groupBy("topic","id", F.window("timestamp", windowDuration)).agg(
-        F.max("high").alias("high"),
-        F.min("low").alias("low"),
-    ).agg(
         F.max("high").alias("high"),
         F.min("low").alias("low")
     ).select(

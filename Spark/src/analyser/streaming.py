@@ -72,7 +72,7 @@ def get_price_data_from_kafka(
     spark: SparkSession,
     bootstrap_server: str
 ) -> DataFrame:
-
+    create_topics(bootstrap_server)
     stream = (
         spark.readStream
         .format("kafka")
@@ -194,7 +194,7 @@ def process_batch(batch: DataFrame, batch_id: int):
         (
             output.write
             .format("kafka")
-            .option("kafka.bootstrap.servers", "localhost:9092")
+            .option("kafka.bootstrap.servers", os.environ.get("BOOTSTRAP_SERVERS") or "localhost:9092")
             .save()
         )
     print(f"Predictions ready: {len(results)}")
