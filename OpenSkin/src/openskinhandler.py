@@ -57,7 +57,8 @@ class OpenSkinHandler:
     def schema(self) -> avro.schema.Schema:
         """Returns the avro schema. If any changes have been made since last return, it loads the new schema."""
         if self._schema is None:
-            schema_path = Path(__file__).parent.parent / "openskinSchema.avsc"
+            # schema_path = Path(__file__).parent.parent / "openskinSchema.avsc"
+            schema_path = Path("openskinSchema.avsc")
             schema_str = schema_path.read_text(encoding=("utf-8"))
             self._schema = avro.schema.parse(schema_str)
             

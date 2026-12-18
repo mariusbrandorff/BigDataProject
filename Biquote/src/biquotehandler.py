@@ -60,6 +60,13 @@ class BiquoteHandler:
         self.hive_host = hive_host
 
     # Init extras
+    _topic_name: str | None = None
+    @property
+    def topic_name(self) -> str:
+        if self._topic_name == None:
+            self._topic_name = self.in_topic[:-4] # Remove _out
+        return self._topic_name
+
     ## Kafka
     @property
     def kafka_consumer(self) -> KafkaConsumer:
@@ -133,7 +140,7 @@ class BiquoteHandler:
                     continue
                 logger.error("Failed to connect to hive after 3 retries")
                 raise e
-        instances = session.query(AnalyticsEvent)
+        instances = session.query(AnalyticsEvent).where(AnalyticsEvent.topic == self.topic_name)
         await self.new_symbol([i.id for i in instances])
 
     # Signal

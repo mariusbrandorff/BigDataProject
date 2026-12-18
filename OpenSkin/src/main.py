@@ -5,6 +5,7 @@ from openskinhandler import OpenSkinHandler
 from envdefault import EnvDefault
 
 def main():
+    print("Whaaaaaaaaaaaat?")
     parser = ArgumentParser()
 
     parser.add_argument(
@@ -35,6 +36,7 @@ def main():
     )   
 
     args = parser.parse_args()
+    print(f"Starting with: In: '{args.in_topic}', Out: '{args.out_topic}', Bootstrap: '{args.bootstrap_server}'")
 
     kafkaHandler = OpenSkinHandler(
         in_topic=args.in_topic,
@@ -53,4 +55,5 @@ def main():
         print(f"Åh nej, de lagde på: {e}")
 
 if __name__ == "__main__":
+    print("is working?")
     main()

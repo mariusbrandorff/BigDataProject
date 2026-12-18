@@ -24,9 +24,12 @@ services:
       - IN_TOPIC=openskin_in
       - OUT_TOPIC=openskin_out
     depends_on:
-      - broker
-      - hiveserver2
-      - hive-init
+      broker:
+        condition: service_started
+      hiveserver2:
+        condition: service_started
+      hive-init:
+        condition: service_completed_successfully
 
   tcgdex:
     build: ./TCGDex/
@@ -35,10 +38,14 @@ services:
       - HIVE_HOST=hiveserver2:10000
       - IN_TOPIC=tcgdex_in
       - OUT_TOPIC=tcgdex_out
+      - SCHEDULE=* */1 * * *
     depends_on:
-      - broker
-      - hiveserver2
-      - hive-init
+      broker:
+        condition: service_started
+      hiveserver2:
+        condition: service_started
+      hive-init:
+        condition: service_completed_successfully
 
   transformer:
     build: ./Transformer/
@@ -52,7 +59,9 @@ services:
     restart: on-failure
 
   spark:
-    build: ./Spark/
+    build:
+      context: ./Spark/
+      dockerfile: Dockerfile.analyser
     environment:
       - BOOTSTRAP_SERVERS=broker:29092
       - TOPICS=biquote,tcgdex,openskin

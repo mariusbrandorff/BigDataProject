@@ -1,8 +1,5 @@
 from argparse import ArgumentParser
-import asyncio
-
-from kafka import KafkaConsumer
-from kafka.consumer.fetcher import ConsumerRecord
+from time import sleep
 
 from envdefault import EnvDefault
 from tcgdexHandler import TCGDexHandler
@@ -21,21 +18,20 @@ def parse(parser: ArgumentParser):
         help="Specify the out topic to process (can also be specified using OUT_TOPIC environment variable)"
     )
 
-async def main(in_topic: str, out_topic: str, bootstrap_servers: str):
-    handler = TCGDexHandler(in_topic, out_topic, bootstrap_servers)
+def main(handler: TCGDexHandler):
     handler.start()
 
     while handler.is_running:
-        await asyncio.sleep(10) # 10s
+        sleep(10) # 10 seconds
 
 # ?
 
 
+# Doesn't work atm
+# if __name__ == "__main__":
+#     parser = ArgumentParser()
+#     parse(parser)
 
-if __name__ == "__main__":
-    parser = ArgumentParser()
-    parse(parser)
+#     args = parser.parse_args()
 
-    args = parser.parse_args()
-
-    asyncio.run(main(args.in_topic, args.out_topic, "localhost:9092"))
+#     main(args.in_topic, args.out_topic, "localhost:9092", "")

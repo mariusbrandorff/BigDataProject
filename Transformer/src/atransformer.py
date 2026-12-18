@@ -117,9 +117,9 @@ class ATransformer:
 
     # region Setup
     def setup_hdfs(self):
-        self.hdfs.makedirs(self.hdfs_path("avro"), 777)
-        self.hdfs.makedirs(self.hdfs_path("parquet"), 777)
-        self.hdfs.makedirs(self.hdfs_path("schemas"), 777)
+        self.hdfs.makedirs(self.hdfs_inter_path("avro"), 777)
+        self.hdfs.makedirs(self.hdfs_inter_path("parquet"), 777)
+        self.hdfs.makedirs(self.hdfs_inter_path("schemas"), 777)
 
 
 
@@ -203,14 +203,17 @@ class ATransformer:
         self.add_schema(raw, msg.timestamp)
 
     def load_schemas(self):
-        files: list[str] = self.hdfs.list(self.hdfs_path('schemas')) # type: ignore
-        self.LOGGER.info(f"Found {len(files)} schemas to load")
-        for name in sorted(files, key=lambda n: int(n.split(".")[0])):
-            with self.hdfs.read(f"{self.hdfs_path('schemas')}/{name}", encoding="utf-8") as f:
-                if (isinstance(f, Generator)): raise Exception()
+        try:
+            files: list[str] = self.hdfs.list(self.hdfs_path('schemas')) # type: ignore
+            self.LOGGER.info(f"Found {len(files)} schemas to load")
+            for name in sorted(files, key=lambda n: int(n.split(".")[0])):
+                with self.hdfs.read(f"{self.hdfs_path('schemas')}/{name}", encoding="utf-8") as f:
+                    if (isinstance(f, Generator)): raise Exception()
 
-                self.add_schema(json.loads(f.read()), int(name.split(".")[0]))
-        self.LOGGER.info(f"{len(self.schemas)} schemas loaded")
+                    self.add_schema(json.loads(f.read()), int(name.split(".")[0]))
+            self.LOGGER.info(f"{len(self.schemas)} schemas loaded")
+        except Exception:
+            self.LOGGER.warn("No schemas found")
                 
     def add_schema(self, raw: dict, time: int):
         new_schema = SchemaContainer(parse_schema(raw), time)
@@ -294,9 +297,11 @@ class ATransformer:
                     self.kafka_producer.send(f"{self.topic_name}_out_parquet", buf.getvalue())
     # endregion
 
+    def hdfs_inter_path(self, intermediary: Literal['avro', 'parquet', 'schemas']):
+        return f"{self.hdfs_folder}/{intermediary}"
 
     def hdfs_path(self, intermediary: Literal['avro', 'parquet', 'schemas']):
         """"Intermediary is 'avro' or 'parquet'"""""
-        return f"{self.hdfs_folder}/{intermediary}/topic={self.topic_name}/"
+        return f"{self.hdfs_inter_path(intermediary)}/topic={self.topic_name}/"
 
     

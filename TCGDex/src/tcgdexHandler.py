@@ -8,6 +8,11 @@ import avro.schema
 from datetime import datetime, timezone
 from pathlib import Path
 
+from sqlalchemy import create_engine
+from sqlalchemy.orm import Session, sessionmaker
+
+from hive import AnalyticsEvent
+
 #kafka imports
 
 from kafka import KafkaConsumer, KafkaProducer
@@ -17,18 +22,25 @@ NEW_MSG = b"\x00"
 NEW_SCHEMA = b"\x01"
 
 class TCGDexHandler:
-    def __init__(self, in_topic: str, out_topic: str, bootstrap_servers: str):
+    def __init__(self, in_topic: str, out_topic: str, bootstrap_servers: str, hive_host: str):
         self.kafka_thread: threading.Thread | None = None
         self.cards: set[str] = set()
 
         self.in_topic = in_topic
         self.out_topic = out_topic
         self.bootstrap_servers = bootstrap_servers
+        self.hive_host = hive_host
 
         self._kafka_producer: KafkaProducer | None = None
         self._schema: avro.schema.Schema | None = None
 
         
+    _topic_name: str | None = None
+    @property
+    def topic_name(self) -> str:
+        if self._topic_name == None:
+            self._topic_name = self.in_topic[:-4] # Remove _out
+        return self._topic_name
 
     ## Kafka consumer and producer
     @property
@@ -76,8 +88,23 @@ class TCGDexHandler:
 
     # Public methods
     def start(self):
+        print("Starting handler")
+        print("Loading cards")
+        self.load_cards()
+        print(f"Loaded {len(self.cards)} cards")
         self.kafka_thread = threading.Thread(None, self.kafka_listen, daemon=True)
         self.kafka_thread.start()
+
+    def load_cards(self):
+        session: Session | None = None
+        while (session == None):
+            engine = create_engine(f'hive://{self.hive_host}/analytics')
+            factory = sessionmaker(bind=engine)
+            session = factory()
+            
+        instances = session.query(AnalyticsEvent).where(AnalyticsEvent.topic == self.topic_name)
+        self.populate_tracked_cards([i.id for i in instances])
+
 
     # Serialize a card to Avro format.
     def serialize(self, card) -> bytes:
@@ -152,7 +179,10 @@ class TCGDexHandler:
     def get_tracked_cards(self):
         return self.cards
 
-    def populate_tracked_cards(self, card_id: str):
+    def populate_tracked_cards(self, card_id: str | list[str]):
+        if (isinstance(card_id, list)):
+            for _card_id in card_id: self.cards.add(_card_id)
+            return
         self.cards.add(card_id)
     
     def kafka_listen(self):
