@@ -24,6 +24,8 @@ from pyspark.sql.types import (
 )
 
 # connect to kafka and get the price data
+PRICE_TOPICS = ["biquote_out_parquet", "openskin_out_parquet", "tcgdex_out_parquet"]
+MODEL_TOPIC = ["volatility_models"]
 def get_price_data_from_kafka(
     spark: SparkSession,
     bootstrap_server: str
@@ -33,8 +35,8 @@ def get_price_data_from_kafka(
         spark.readStream
         .format("kafka")
         .option("kafka.bootstrap.servers", bootstrap_server)
-        .option("subscribe","biquote_out_parquet, volatility_models")
-        .option("startingOffsets", "latest")
+        .option("subscribe",",".join(PRICE_TOPICS + MODEL_TOPIC))
+        .option("startingOffsets", "earliest")
         .load()
     )
     return stream
@@ -61,11 +63,11 @@ def decode_price_data(stream: DataFrame) -> DataFrame:
         stream
             .withColumn("data", decode_parquet(F.col("value")))
             .select(F.explode("data").alias("asset"))
-            .select("asset.*")
+            .select( "asset.*")
     )
     
 def process_batch(batch: DataFrame, batch_id: int):
-
+    
     model_data = (
         batch
         .filter(F.col("topic") == "volatility_models")
@@ -76,7 +78,7 @@ def process_batch(batch: DataFrame, batch_id: int):
         )
         .orderBy("partition", "offset")
     )
-    
+    # Load models from the batch and update the analyser
     for row in model_data.toLocalIterator():
         if row.value is None:
             continue
@@ -89,12 +91,12 @@ def process_batch(batch: DataFrame, batch_id: int):
             beta=data["beta"]
         )
         
-        analyser.update_model(data["id"], model)
+        analyser.update_model(data["topic"], data["id"], model)
         print(f"Loaded model for {data['id']}")
         
     price_data = (
         batch.filter(
-            F.col("topic") == "biquote_out_parquet"
+            F.col("topic").isin(PRICE_TOPICS)
         )
     )
     
@@ -110,7 +112,10 @@ def process_batch(batch: DataFrame, batch_id: int):
         if row.high is None or row.low is None:
             continue
         
+        topic = row.topic.removesuffix("_out_parquet")
+        
         result = analyser.analyse_model(
+            topic=topic,
             asset_id=row.id,
             high=row.high,
             low=row.low
@@ -120,17 +125,18 @@ def process_batch(batch: DataFrame, batch_id: int):
             continue
         
         result["timestamp"] = row.timestamp.isoformat()
-        results.append((row.id, json.dumps(result)))
+        
+        output_topic = f"{topic}_out_volatility"
+        results.append((output_topic, row.id, json.dumps(result)))
         
         
-        
+        # Kafka writer
         if result:
-            output = batch.sparkSession.createDataFrame(results, schema=["key", "value"])
+            output = batch.sparkSession.createDataFrame(results, schema=["topic","key", "value"])
             (
                 output.write
                 .format("kafka")
                 .option("kafka.bootstrap.servers", "localhost:9092")
-                .option("topic", "volatility_out")
                 .save()
             )
     print(f"Predictions ready: {len(results)}")
