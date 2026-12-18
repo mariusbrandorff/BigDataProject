@@ -27,7 +27,7 @@ export default defineEventHandler(async (event) => {
     }
 
     const records = await $fetch<ApiPriceRecord[]>(
-        `${config.apiBase}/${topicRoutes[type]}/${encodeURIComponent(id)}`
+        `${config.public.apiBase}${topicRoutes[type]}/${encodeURIComponent(id)}/history`
     )
 
     return records

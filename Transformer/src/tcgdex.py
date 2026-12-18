@@ -29,6 +29,7 @@ class TCGDexTransformer(ATransformer):
 
             for variant, price in prices.items():
                 if not isinstance(price, dict):
+                    print("Price not a dictionary")
                     continue
 
                 card_id = f"{record['id']}_{variant}"
@@ -36,6 +37,7 @@ class TCGDexTransformer(ATransformer):
                 key = (card_id, source, timestamp)
 
                 if key in seen:
+                    print(f"Key already seen for {card_id}")
                     continue
 
                 seen.add(key)

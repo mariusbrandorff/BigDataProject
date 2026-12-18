@@ -8,7 +8,13 @@ import {
     format
 } from 'date-fns'
 
-import type { Holding, HoldingPrice, Period, Range } from '~/types'
+import type { Holding, HoldingPrice, HoldingType, Period, Range } from '~/types'
+
+const props = defineProps<{
+  id: string
+  type: HoldingType
+  title: string
+}>()
 
 type PriceHistory = {
     type: Holding['type']

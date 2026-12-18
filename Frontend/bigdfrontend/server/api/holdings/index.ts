@@ -11,7 +11,7 @@ export default defineEventHandler(async (event) => {
     const records = await Promise.all(
         types.map(type =>
             $fetch<Holding[]>(
-                `${config.apiBase}/${topicRoutes[type]}/`
+                `${config.public.apiBase}/${topicRoutes[type]}/`
             )
         )
     )

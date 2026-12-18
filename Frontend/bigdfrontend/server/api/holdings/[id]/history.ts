@@ -16,9 +16,10 @@ export default defineEventHandler(async (event) => {
             statusMessage: 'Missing holding ID or holding type'
         })
     }
-
+	const route = `${config.public.apiBase}${topicRoutes[type]}/${encodeURIComponent(id)}/history`;
+	console.log(route);
     const record = await $fetch<HoldingHistory>(
-        `${config.apiBase}/${encodeURIComponent(id)}/history`
+        `${config.public.apiBase}${topicRoutes[type]}/${encodeURIComponent(id)}/history`
     )
 
     return record

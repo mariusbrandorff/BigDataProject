@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { sub } from 'date-fns'
 import type { DropdownMenuItem } from '@nuxt/ui'
-import type { Period, Range, Holding, HoldingHistory } from '~/types'
+import type { Period, Range, Holding, HoldingHistory, HoldingType } from '~/types'
 
 const props = defineProps<{
   id: string
@@ -10,7 +10,7 @@ const props = defineProps<{
 
 const route = useRoute()
 const holdingId = computed(() => route.params.id as string)
-const holdingType = computed(() => route.query.tyoe as HoldingType)
+const holdingType = computed(() => route.query.type as HoldingType)
 
 const {data: holding, status, error} = await useAsyncData<HoldingHistory>(
   `holding-${holdingId.value}`,
@@ -43,15 +43,15 @@ const period = ref<Period>('daily')
 <template>
   <UDashboardPanel id="holding">
     <template #header>
-      <UDashboardNavbar :title="holding.value?.name?? 'Holding name N/A'" :ui="{ right: 'gap-3' }">
+      <UDashboardNavbar :title="holdingData?.name ?? 'Holding name N/A'" :ui="{ right: 'gap-3' }">
         <template #leading>
           <UDashboardSidebarCollapse />
         </template>
 
         <template #right>
-          <UDropdownMenu :items="items">
+          <!-- <UDropdownMenu :items="items">
             <UButton icon="i-lucide-plus" size="md" class="rounded-full" />
-          </UDropdownMenu>
+          </UDropdownMenu> -->
         </template>
       </UDashboardNavbar>
 

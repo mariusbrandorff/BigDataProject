@@ -25,7 +25,7 @@ type DataRecord = {
   timestamp: string
 }
 
-const formatNumber = new Intl.NumberFormat('en', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }).format
+const formatNumber = new Intl.NumberFormat('en', { style: 'currency', currency: 'USD', maximumFractionDigits: 8 }).format
 
 const formatDate = (date: Date): string => {
   return ({
@@ -51,7 +51,7 @@ console.log('Fetch status:', status.value)
 */
 
 // Use this when the api endpoint is up and running
-const {data, error, status} = await useAsyncData<DataRecord[]>(
+const {data, error, status} = await useAsyncData<ApiPriceRecord[]>(
   `chart-${props.type}-${props.id}`,
   () => $fetch<ApiPriceRecord[]>(
       `/api/holdings/${encodeURIComponent(props.id)}/price`,
@@ -77,7 +77,7 @@ console.log('API error:', error.value)
 console.log('Fetch status:', status.value)
 
 const sortedRecords = computed(() =>
-  [...records].sort(
+  [...data.value].sort(
     (a,b) =>
       new Date(a.timestamp).getTime() -
       new Date(b.timestamp).getTime()
@@ -134,7 +134,7 @@ const chartData = computed(() =>
       type="area"
       curve="monotone"
       :data="chartData"
-      index="date"
+      index="timestamp"
       :categories="[
         { key: 'high', label: 'Highest price' },
         { key: 'low', label: 'Lowest price' },

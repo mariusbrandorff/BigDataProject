@@ -1,3 +1,4 @@
+/* eslint-disable @stylistic/no-tabs */
 // https://nuxt.com/docs/api/configuration/nuxt-config
 export default defineNuxtConfig({
 
@@ -10,13 +11,6 @@ export default defineNuxtConfig({
   devtools: {
     enabled: true
   },
-
-  runtimeConfig: {
-	public: {
-		apiBase: 'localhost'
-	}
-  },
-
   css: ['~/assets/css/main.css'],
 
   ui: {
@@ -26,6 +20,12 @@ export default defineNuxtConfig({
         'no-conflicting-classes': 'error',
         'no-palette-colors': 'error'
       }
+    }
+  },
+
+  runtimeConfig: {
+    public: {
+      apiBase: 'http://localhost:8000'
     }
   },
 

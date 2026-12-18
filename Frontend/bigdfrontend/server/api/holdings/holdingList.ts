@@ -9,10 +9,16 @@ export default defineEventHandler(async (event) => {
 
     // Iterates through all types and thus gets all holdings
     const records = await Promise.all(
-        types.map(type =>
-            $fetch<Holding[]>(
-                `${config.apiBase}/${topicRoutes[type]}/`
-            )
+        types.map(async type => {
+            const it = (await $fetch<{id: string, identifier: string, topic: string}[]>(
+                `${config.public.apiBase}${topicRoutes[type]}/`
+            )).map<Holding>(
+				h => {
+					return {id: h.id, name: h.identifier, type}
+				}
+			)
+			return it;
+		}
         )
     )
     

@@ -88,6 +88,8 @@ services:
 
   backend:
     build: ./External/Backend/
+    ports:
+      - 8000:80
     environment:
       - CACHE_CONNECTION_STRING=postgresql+asyncpg://analyst:analyst@postgresql:5432/analytics
       - BOOTSTRAP_SERVERS=broker:29092

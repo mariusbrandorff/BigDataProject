@@ -23,7 +23,7 @@ class TopicController(Controller):
 
     @get("/", return_dto=IdentifierDTO)
     async def all_ids(self, transaction: NamedDependency[AsyncSession]) -> list[Identifier]:
-        query = select(Identifier)
+        query = select(Identifier).where(Identifier.topic == self.topic)
         return list((await transaction.execute(query)).scalars().all())
 
     
@@ -54,7 +54,7 @@ class TopicController(Controller):
         if (source is not None):
             query = query.where(AnalyticsEvent.source == source)
 
-        query = query.filter(and_(AnalyticsEvent.timestamp >= from_, AnalyticsEvent.timestamp <= to))
+        query = query.filter(and_(AnalyticsEvent.dt >= from_, AnalyticsEvent.dt <= to))
         
         result = (await transaction.execute(query)).scalars().all()
         
