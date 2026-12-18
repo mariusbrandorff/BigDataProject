@@ -1,0 +1,55 @@
+# Compose runs one datanode; scale replicas if hdfs-site.xml dfs.replication > 1.
+# Headless Service gives each pod a stable DNS name (datanode-0.datanode) for WebHDFS redirects.
+apiVersion: v1
+kind: Service
+metadata:
+  name: datanode
+  labels: {app: datanode}
+spec:
+  clusterIP: None
+  selector: {app: datanode}
+  ports:
+    - {name: web, port: 9864, targetPort: 9864}
+    - {name: data, port: 9866, targetPort: 9866}
+    - {name: ipc, port: 9867, targetPort: 9867}
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: datanode
+spec:
+  serviceName: datanode
+  replicas: 1
+  selector:
+    matchLabels: {app: datanode}
+  template:
+    metadata:
+      labels: {app: datanode}
+    spec:
+      initContainers:
+        - name: wait-for-namenode
+          image: busybox:1.36
+          command: ["sh", "-c", "until nc -z -w2 namenode 8020; do echo waiting for namenode; sleep 3; done"]
+      containers:
+        - name: datanode
+          image: apache/hadoop:3.3.6
+          securityContext: {runAsUser: 0}
+          command: ["hdfs", "datanode"]
+          ports:
+            - {containerPort: 9864, name: web}
+            - {containerPort: 9866, name: data}
+            - {containerPort: 9867, name: ipc}
+          volumeMounts:
+            - {name: hadoop-conf, mountPath: /opt/hadoop/etc/hadoop/core-site.xml, subPath: core-site.xml, readOnly: true}
+            - {name: hadoop-conf, mountPath: /opt/hadoop/etc/hadoop/hdfs-site.xml, subPath: hdfs-site.xml, readOnly: true}
+            - {name: dn-data, mountPath: /hadoop/dfs/data}
+      volumes:
+        - name: hadoop-conf
+          configMap: {name: hadoop-conf}
+  volumeClaimTemplates:
+    - metadata:
+        name: dn-data
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests: {storage: 5Gi}

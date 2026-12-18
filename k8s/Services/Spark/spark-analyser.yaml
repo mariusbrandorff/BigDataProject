@@ -1,0 +1,30 @@
+# Image was 'build: ./Spark/ (Dockerfile.analyser)' in compose. Build + push it, then set the real name in kustomization.yaml (images:).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: spark-analyser
+  labels: {app: spark-analyser}
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: spark-analyser}
+  template:
+    metadata:
+      labels: {app: spark-analyser}
+    spec:
+      initContainers:
+        - name: wait-for-deps
+          image: busybox:1.36
+          command: ["sh", "-c"]
+          args:
+            - |
+              for hp in broker:29092; do
+                until nc -z -w2 ${hp%%:*} ${hp##*:}; do echo "waiting for $hp"; sleep 3; done
+              done
+      containers:
+        - name: spark-analyser
+          image: bigdata/spark-analyser:latest
+          imagePullPolicy: IfNotPresent
+          env:
+            - {name: BOOTSTRAP_SERVERS, value: "broker:29092"}
+            - {name: TOPICS, value: "biquote,tcgdex,openskin"}

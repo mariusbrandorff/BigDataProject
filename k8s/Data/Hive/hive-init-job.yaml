@@ -1,0 +1,29 @@
+# One-shot: creates the Hive tables. ConfigMap "hive-init-sql" is created from ./hive/init.sql.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: hive-init
+spec:
+  backoffLimit: 10
+  template:
+    spec:
+      restartPolicy: OnFailure
+      containers:
+        - name: hive-init
+          image: apache/hive:4.2.1
+          env:
+            - {name: TERM, value: dumb}
+            - {name: HADOOP_CLIENT_OPTS, value: "--enable-preview --enable-native-access=ALL-UNNAMED"}
+          command: ["/bin/bash", "-c"]
+          args:
+            - |
+              until beeline -u jdbc:hive2://hiveserver2:10000 -n hive -e 'SELECT 1'; do
+                echo "Waiting for HiveServer2..."
+                sleep 5
+              done
+              beeline -u jdbc:hive2://hiveserver2:10000 -n hive -f /init/init.sql
+          volumeMounts:
+            - {name: init, mountPath: /init, readOnly: true}
+      volumes:
+        - name: init
+          configMap: {name: hive-init-sql}
