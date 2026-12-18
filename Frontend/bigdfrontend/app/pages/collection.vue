@@ -37,7 +37,7 @@ const { data, status } = await useFetch<Holding[]>('/api/holdings', {
 const {data, status, error} = await useAsyncData<Holding[]>(
   `all-holdings`,
   () => $fetch<Holding[]>(
-    `api/holdings/index`
+    `/api/holdings/holdingList`
   ),
   {
     default: () => []

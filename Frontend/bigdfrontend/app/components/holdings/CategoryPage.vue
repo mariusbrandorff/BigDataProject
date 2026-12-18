@@ -19,10 +19,11 @@ const { data, status } = await useFetch<Holding[]>('/api/holdings', {
   default: () => []
 })*/
 
+// Dosen't work: Faild to load holdings
 const {data, status, error} = await useAsyncData<Holding[]>(
-  `all-holdings`,
+  `holdings-${props.type}`,
   () => $fetch<Holding[]>(
-    `api/holdings/index`
+    `/api/holdings/holdingList`
   ),
   {
     default: () => []
@@ -47,7 +48,7 @@ const filteredHoldings = computed(() => {
 
 const categoryColor = computed(() => {
   const colors: Record<HoldingType, string > = {
-    stock: '#60a5fa',
+    stocks: '#60a5fa',
     pokemon: '#a78bfa',
     cs: '#d2ac31'
   }

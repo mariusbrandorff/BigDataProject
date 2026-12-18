@@ -24,9 +24,9 @@ const { data: holdings, error: holdingsError } = await useFetch<Holding[]>(
 )*/
 
 const {data, statusAPI, errorAPI} = await useAsyncData<Holding[]>(
-  `all-holdings`,
+  `home-holdings`,
   () => $fetch<Holding[]>(
-    `api/holdings/index`
+    `/api/holdings/holdingList`
   ),
   {
     default: () => []
@@ -129,7 +129,7 @@ const chartData = computed(() => {
         const totals = {
             cs: 0,
             pokemon: 0,
-            stock: 0
+            stocks: 0
         }
 
         for (const history of histories.value) {
@@ -152,7 +152,7 @@ const chartData = computed(() => {
                 date: formatDate(date),
                 timestamp: date.getTime(),
                 ...totals,
-                total: totals.cs + totals.pokemon + totals.stock
+                total: totals.cs + totals.pokemon + totals.stocks
             }
         })
     })
@@ -225,7 +225,7 @@ const latest = computed(() => chartData.value.at(-1))
   :categories="[
     { key: 'cs', label: 'Counter-Strike' },
     { key: 'pokemon', label: 'Pokémon' },
-    { key: 'stock', label: 'Stocks' },
+    { key: 'stocks', label: 'Stocks' },
     { key: 'total', label: 'Total' }
   ]"
   :colors="[
