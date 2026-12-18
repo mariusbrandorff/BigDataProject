@@ -21,7 +21,7 @@ class TopicController(Controller):
 
 
     @get("/")
-    async def all_ids(self, transaction: NamedDependency[AsyncSession]):
+    async def all_ids(self, transaction: NamedDependency[AsyncSession]) -> None:
         query = select(Identifier)
 
     
