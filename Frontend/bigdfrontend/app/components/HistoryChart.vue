@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { eachDayOfInterval, eachWeekOfInterval, eachMonthOfInterval, format } from 'date-fns'
-import type { Period, Range } from '~/types'
+import type { Period, Range, Holding, HoldingPrice, HoldingHistory } from '~/types'
 
 const props = defineProps<{
   id: string
@@ -48,12 +48,12 @@ console.log('API data:', data.value)
 console.log('API error:', error.value)
 console.log('Fetch status:', status.value)
 
-/* // Use this when the api endpoint is up and running
+// Use this when the api endpoint is up and running
 const {data, error, status} = await useAsyncData<DataRecord[]>(
   `chart-${props.id}`,
   async () => {
     const records = await $fetch<ApiPriceRecord[]>(
-      `/api/${props.id}`, // TODO: get right api
+      `/api/${props.id}/history`, // TODO: get right api
       {
         query: {
           start: props.range.start,
@@ -83,7 +83,6 @@ const {data, error, status} = await useAsyncData<DataRecord[]>(
     default: () => []
   }
 )
-  */
 
 const latest = computed(() => data.value?.at(-1))
 

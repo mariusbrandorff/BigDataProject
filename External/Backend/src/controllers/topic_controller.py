@@ -18,6 +18,12 @@ from src.shared.models.cache import AnalyticsEvent, Identifier
 
 class TopicController(Controller):
     topic: str | None = None
+
+
+    @get("/")
+    async def all_ids(self, transaction: NamedDependency[AsyncSession]):
+        query = select(Identifier)
+
     
     @get("/{id:str}/history", return_dto=AnalyticsEventDTO)
     async def history(
@@ -65,6 +71,7 @@ class TopicController(Controller):
         ]
 
         return result
+
     
     @abstractmethod
     def subscribe_valid(self, id: str) -> bool:

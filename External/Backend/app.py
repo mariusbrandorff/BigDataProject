@@ -1,5 +1,6 @@
 from contextlib import asynccontextmanager
 from collections.abc import AsyncGenerator
+import os
 from threading import Thread
 
 import anyio
@@ -32,7 +33,8 @@ async def root() -> dict[str, str]:
 async def db_connection(app: Litestar) -> AsyncGenerator[None, None]:
     engine = getattr(app.state, "engine", None)
     if engine is None:
-        engine = create_async_engine("postgresql+asyncpg://postgres:postgres@localhost:5432/analytics", echo=True)
+        cache_string = os.environ.get("CACHE_CONNECTION_STRING") or "postgresql+asyncpg://postgres:postgres@localhost:5432/analytics"
+        engine = create_async_engine(cache_string, echo=True)
         app.state.engine = engine
 
     async with engine.begin() as conn:
@@ -48,7 +50,8 @@ async def db_connection(app: Litestar) -> AsyncGenerator[None, None]:
 async def kafka_producer_connection(app: Litestar) -> AsyncGenerator[None, None]:
     producer = getattr(app.state, "producer", None)
     if producer is None:
-        producer = KafkaProducer(bootstrap_servers="localhost:9092")
+        kafka_host = os.environ.get("BOOTSTRAP_SERVERS") or "localhost:9092"
+        producer = KafkaProducer(bootstrap_servers=kafka_host)
         app.state.producer = producer
     try:
         yield

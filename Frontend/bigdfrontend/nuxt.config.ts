@@ -1,8 +1,5 @@
 // https://nuxt.com/docs/api/configuration/nuxt-config
 export default defineNuxtConfig({
-  runtimeConfig: {
-    apiBase: 'http://localhost:8080/api'
-  },
 
   modules: [
     '@nuxt/eslint',

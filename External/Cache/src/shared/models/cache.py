@@ -11,9 +11,10 @@ class Identifier(Base):
     __tablename__ = "identifiers"
 
     """docstring for Identifier."""
-    def __init__(self, identifier: str):
+    def __init__(self, identifier: str, topic: str):
         super(Identifier, self).__init__()
         self.identifier = identifier
+        self.topic = topic
 
     # Auto increment key for the id
     id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
@@ -21,6 +22,8 @@ class Identifier(Base):
 
     identifier: Mapped[str] = mapped_column(String(32), unique=True)
     """The event id. This is the common mapped id for events across different sources."""
+
+    topic: Mapped[str] = mapped_column(String(32))
 
     events: Mapped[list["AnalyticsEvent"]] = relationship(back_populates="identifier", cascade="all, delete-orphan")
 

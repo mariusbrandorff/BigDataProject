@@ -1,8 +1,23 @@
+from argparse import ArgumentParser
+
+from src.envdefault import EnvDefault
 from streaming import get_price_data_from_kafka, process_batch
 from pyspark.sql import SparkSession
 
 
 def main():
+    parser = ArgumentParser()
+
+    parser.add_argument(
+        "--bootstrap-servers",
+        dest="bootstrap_servers",
+        action=EnvDefault,
+        envvar="BOOTSTRAP_SERVERS",
+        help="Specify the hostname for kafkas bootstrap servers (can also be specified using BOOTSTRAP_SERVERS environment variable)"
+    )
+
+    args = parser.parse_args()
+
     # Initialize SparkSession and uses Hive v4.1.0
     spark = SparkSession.builder\
                         .appName("VolatilityAnalysis")\
@@ -13,7 +28,7 @@ def main():
     spark.sparkContext.setLogLevel("WARN")
     
     # Read live prices from Kafka
-    stream = get_price_data_from_kafka(spark, "localhost:9092") # read prices in streaming
+    stream = get_price_data_from_kafka(spark, args.bootstrap_servers) # read prices in streaming
     
     query = (
         stream.writeStream \

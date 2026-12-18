@@ -24,7 +24,14 @@ from pyspark.sql.types import (
 )
 
 # connect to kafka and get the price data
-PRICE_TOPICS = ["biquote_out_parquet"]
+try:
+    TOPICS = [x.strip() for x in (os.environ["TOPICS"]).split(",")]
+except Exception as e:
+    print("Environment variable 'TOPICS' needs to be set")
+    raise e
+
+PRICE_TOPICS = [f"{x}_out_parquet" for x in TOPICS]
+# PRICE_TOPICS = ["biquote_out_parquet", "openskin_out_parquet", "tcgdex_out_parquet"]
 MODEL_TOPIC = ["volatility_model_out"]
 def get_price_data_from_kafka(
     spark: SparkSession,
@@ -142,7 +149,7 @@ def process_batch(batch: DataFrame, batch_id: int):
         
         result["timestamp"] = row.timestamp.isoformat()
         
-        output_topic = f"{topic}_volatility_out"
+        output_topic = f"{topic}_out_volatility"
         results.append((output_topic, row.id, json.dumps(result)))
         
         

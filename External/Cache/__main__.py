@@ -9,7 +9,7 @@ from apscheduler.schedulers.blocking import BlockingScheduler
 from apscheduler.triggers.cron import CronTrigger
 from sqlalchemy import ScalarResult, create_engine, select
 from sqlalchemy.orm import Session, sessionmaker
-from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.dialects.postgresql import distinct_on, insert
 
 from src.logger import setup_logging
 from src.envdefault import EnvDefault
@@ -23,12 +23,10 @@ LOGGER = logging.getLogger(__name__)
 # region Functions
 @contextmanager
 def get_sessions(
-    hive_host: str, cache_host: str
+    hive_host: str, cache_connection_string: str
 ) -> Generator[tuple[Session, Session], Any, None]:
     hive_engine = create_engine(f"hive://{hive_host}/analytics")
-    cache_engine = create_engine(
-        f"postgresql+psycopg2://postgres:postgres@{cache_host}/analytics"
-    )
+    cache_engine = create_engine(cache_connection_string)
 
     cache_factory = sessionmaker(bind=cache_engine)
     hive_factory = sessionmaker(bind=hive_engine)
@@ -51,14 +49,14 @@ def get_identifiers(hive_session: Session, cache_session: Session) -> dict[str, 
     for id, identifier in cache_results:
         identifiers[identifier] = id
 
-    hive_query = select(HiveAnalyticsEvent.id).distinct()
-    hive_results = hive_session.execute(hive_query).scalars().all()
+    hive_query = select(HiveAnalyticsEvent.id, HiveAnalyticsEvent.topic).ext(distinct_on(HiveAnalyticsEvent.id))
+    hive_results = hive_session.execute(hive_query).all()
     LOGGER.info(f"Found {len(hive_results)} identifiers in hive.")
 
     identifiers_added: list[Identifier] = []
     for identifier in hive_results:
-        if identifier not in identifiers:
-            new_identifier = Identifier(identifier=identifier)
+        if identifier[0] not in identifiers:
+            new_identifier = Identifier(identifier=identifier[0], topic=identifier[1])
             cache_session.add(new_identifier)
             cache_session.flush()
             identifiers[identifier] = new_identifier.id
@@ -134,7 +132,7 @@ async def job(ns: argparse.Namespace):
     # how much is loaded
     total_loaded = 0
 
-    with get_sessions(ns.hive_host, ns.cache_host) as (hive_session, cache_session):
+    with get_sessions(ns.hive_host, ns.cache_connection_string) as (hive_session, cache_session):
         # Get all already inserted identifiers from the cache in map<identifier, int id>
         #  -> Select distinct identifiers from hive, insert new identifiers into cache and add to map
         #  -> Go through hive events and add to cache.
@@ -193,11 +191,11 @@ async def main(instant: bool = False):
         help="Hive host for the job.",
     )
     parser.add_argument(
-        "--cache-host",
+        "--cache-connection-string",
         action=EnvDefault,
-        envvar="CACHE_HOST",
+        envvar="CACHE_CONNECTION_STRING",
         type=str,
-        help="Cache host for the job.",
+        help="Cache connection string for the job.",
     )
     parser.add_argument(
         "--assets",

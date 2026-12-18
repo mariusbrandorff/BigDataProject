@@ -1,17 +1,18 @@
 <script setup lang="ts">
 import { sub } from 'date-fns'
 import type { DropdownMenuItem } from '@nuxt/ui'
-import type { Period, Range } from '~/types'
+import type { Period, Range, Holding, HoldingHistory } from '~/types'
 
 const route = useRoute()
 const holdingId = computed(() => route.params.id as string)
 
-const { data: holdings, status } = await useFetch<Holding[]>(
-  '/api/holdings'
+const { data: holdings, status } = await useFetch<HoldingHistory>(
+  () => `/api/holdings/${holdingId.value}/history`
 )
 
 const holding = computed(() =>
-  holdings.value?.find(h => h.id === holdingId.value)
+  //holdings.value?.find(h => h.id === holdingId.value)
+  history.value?.holding
 )
 
 const { isNotificationsSlideoverOpen } = useDashboard()

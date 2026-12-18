@@ -13,7 +13,6 @@ services:
       - hiveserver2
       - hive-init
 
-
   transformer:
     build: ./Transformer/
     environment:
@@ -25,12 +24,11 @@ services:
       - datanode
     restart: on-failure
 
-  kafka-ui:
-    image: provectuslabs/kafka-ui
+  spark:
+    build: ./Spark/
     environment:
-      - DYNAMIC_CONFIG_ENABLED=true
-    ports:
-      - 8080:8080
+      - BOOTSTRAP_SERVERS=broker:29092
+      - TOPICS=biquote,tcgdex,openskin
 
   frontend:
     build:
@@ -38,8 +36,40 @@ services:
       dockerfile: Dockerfile
     ports:
       - "3000:3000"
-    # environment:
-    #   NUXT_PUBLIC_API_BASE: http://backend:8000:/api venter på drengenes service :P      
+    environment:
+      NUXT_PUBLIC_API_BASE: http://backend:80/api 
+    depends_on:
+       - backend
+    networks:
+       - default
+
+  backend:
+    build: ./External/Backend/
+    environment:
+      - CACHE_CONNECTION_STRING=postgresql+asyncpg://analyst:analyst@postgresql:5432/analytics
+      - BOOTSTRAP_SERVERS=broker:9092
+
+  cache:
+    build: ./External/Cache/
+    entrypoint:
+      - /bin/sh
+      - -c
+      - |
+        set -e
+        alembic upgrade head
+        exec python .
+    environment:
+      - CACHE_CONNECTION_STRING=postgresql+asyncpg://analyst:analyst@postgresql:5432/analytics
+      - HIVE_HOST=hiveserver2:10000
+    
+  # Extra tool for inspections
+  kafka-ui:
+    image: provectuslabs/kafka-ui
+    environment:
+      - DYNAMIC_CONFIG_ENABLED=true
+    ports:
+      - 8080:8080
+
 
 networks:
   default:
