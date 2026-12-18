@@ -78,13 +78,13 @@ watch(typeFilter, (value) => {
 const typeLabels: Record<HoldingType, string> = {
   cs: 'Counter-Strike',
   pokemon: 'Pokémon',
-  stock: 'Stocks'
+  stocks: 'Stocks'
 }
 
 const typeColors: Record<HoldingType, string> = {
   cs: '#d2ac31',
   pokemon: '#a78bfa',
-  stock: '#60a5fa'
+  stocks: '#60a5fa'
 }
 
 function getRowItems(row: Row<Holding>) {
@@ -214,7 +214,7 @@ const totalHoldings = computed(() => data.value?.length ?? 0)
 const categoryCounts = computed(() => ({
   cs: data.value.filter(item => item.type === 'cs').length,
   pokemon: data.value.filter(item => item.type === 'pokemon').length,
-  stock: data.value.filter(item => item.type === 'stock').length
+  stocks: data.value.filter(item => item.type === 'stocks').length
 }))
 
 const totalCategories = computed(() => {
@@ -271,7 +271,7 @@ const totalCategories = computed(() => {
         <UCard>
           <p class="text-sm text-muted">Stocks</p>
           <p class="text-2xl font-semibold">
-            {{ categoryCounts.stock }}
+            {{ categoryCounts.stocks }}
           </p>
         </UCard>
         
@@ -293,7 +293,7 @@ const totalCategories = computed(() => {
               { label: 'All holdings', value: 'all' },
               { label: 'Counter-Strike', value: 'cs' },
               { label: 'Pokémon', value: 'pokemon' },
-              { label: 'Stocks', value: 'stock' }
+              { label: 'Stocks', value: 'stocks' }
             ]"
             placeholder="Category"
             class="min-w-36"
