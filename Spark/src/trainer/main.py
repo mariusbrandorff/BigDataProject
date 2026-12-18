@@ -63,7 +63,7 @@ def _train_models(
         )
 
         # Calculate Parkinson variance for each hourly observation
-        variance_df = calculate_parkison_volatility(asset_id)
+        variance_df = calculate_parkison_volatility(assetObservations)
 
         # Convert the variance time series to a NumPy array
         variance_values = np.array(
@@ -115,6 +115,12 @@ def _train_models(
 
         print(f"[TRAINER] Model trained: {model}", flush=True)
 
+        print(
+            f"[TRAINER] Bootstrap server: "
+            f"{producer.config['bootstrap_servers']}",
+            flush=True
+        )
+        
         future = producer.send(output_topic, key=asset_id, value=model)
         future.get(timeout=10)
         print(
@@ -133,7 +139,7 @@ def _train_models(
 
 # Aggregate the data into fixed time windows (e.g., 1 hour) and calculate average low and high prices for each window
 def aggregrate_fixed_time_windows(df: DataFrame) -> DataFrame:
-    windowDuration = "1 hour"
+    windowDuration = "1 minute"
     return df.groupBy("id", F.window("timestamp", windowDuration)).agg(
         F.max("high").alias("high"),
         F.min("low").alias("low"),

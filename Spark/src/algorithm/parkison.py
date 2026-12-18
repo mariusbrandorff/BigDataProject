@@ -5,10 +5,9 @@ import math
 
 
 def calculate_parkison_volatility(df):
-    parkison = F.sqrt(
-        F.avg(
-            F.pow(F.log(F.col("high") / F.col("low")), 2)
-        ) / (4 * math.log(2))
+    parkison = (
+        F.pow(F.log(F.col("high") / F.col("low")), 2)
+        / (4 * math.log(2))
     )
     
-    return df.agg(parkison.alias("variance"))
+    return df.withColumn("variance", parkison)

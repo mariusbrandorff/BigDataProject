@@ -20,6 +20,6 @@ COPY ./src ./
 RUN python -m compileall -q .
 
 ENV IN_TOPIC="biquote_out_parquet"
-ENV OUT_TOPIC="volatility_out"
+ENV OUT_TOPIC="volatility_model_out"
 
 ENTRYPOINT ["python", "main.py"]
