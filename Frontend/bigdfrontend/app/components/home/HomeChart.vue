@@ -21,14 +21,6 @@ type PriceHistory = {
     records: HoldingPrice[]
 }
 
-/*
-const { data: holdings, error: holdingsError } = await useFetch<Holding[]>(
-    '/api/holdings',
-    {
-        default: () => []
-    }
-)*/
-
 const {data, statusAPI, errorAPI} = await useAsyncData<Holding[]>(
   `home-holdings`,
   () => $fetch<Holding[]>(
@@ -39,9 +31,7 @@ const {data, statusAPI, errorAPI} = await useAsyncData<Holding[]>(
   }
 )
 
-const holdings = computed(() => 
-    data.value.filter(holding => holding.type === props.type)
-)
+const holdings = computed(() => data.value )
 
 const {
     data: histories,
@@ -53,9 +43,10 @@ const {
         const results = await Promise.all(
             holdings.value.map(async (holding) => {
                 try {
-                    const records = await $fetch<HoldingPrice[]>('/api/holdingPrice', {
+                    const records = await $fetch<HoldingPrice[]>(
+                        `/api/holdings/${encodeURIComponent(holding.name)}/price`, {
                         query: {
-                            id: holding.id
+                            type: holding.type
                         }
                     })
 
@@ -82,7 +73,9 @@ const {
     },
     {
         watch: [
-            () => holdings.value.map(h => h.id).join(',')
+            () => holdings.value
+                .map(h => `${h.type}:${h.id}:${h.name}`)
+                .join(',')
         ], 
         default: () => []
     }
@@ -194,7 +187,7 @@ const latest = computed(() => chartData.value.at(-1))
       v-if="holdingsError || error"
       color="error"
       title="Unable to load price history"
-      :description="holdingsError?.message || error?.message"
+      :description="errorAPI?.message || error?.message"
       class="m-4"
     />
 

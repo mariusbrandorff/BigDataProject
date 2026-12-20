@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import type { DropdownMenuItem } from '@nuxt/ui'
 
 const props = defineProps<{
     collapsed?: boolean
@@ -19,7 +18,6 @@ const items = [[
 </script>
 
 <template>
-  <UDropdownMenu :items="items">
     <UButton
       :label="props.collapsed ? undefined : 'New Holding'"
       icon="i-lucide-plus"
@@ -27,6 +25,6 @@ const items = [[
       :square="props.collapsed"
       color="primary"
       variant="soft"
+      @click="isOpen = true"
     />
-  </UDropdownMenu>
 </template>

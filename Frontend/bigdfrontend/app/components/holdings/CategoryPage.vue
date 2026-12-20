@@ -79,7 +79,7 @@ const columns: TableColumn<Holding>[] = [
           variant: 'ghost',
           trailingIcon: 'i-lucide-arrow-up-right',
           onClick: () => navigateTo({
-            path: `/holdings/${row.original.id}/holding`,
+            path: `/holdings/${encodeURIComponent(row.original.name)}/holding`,
             query: {
               type: row.original.type
             }

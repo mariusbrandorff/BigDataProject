@@ -1,13 +1,5 @@
-import { HoldingType } from "~/types"
+import type { HoldingType, HoldingPrice } from "~/types"
 import { topicRoutes } from "~~/server/utils/topicRoutes"
-
-type ApiPriceRecord = {
-  id: string
-  bid: number
-  high: number
-  low: number
-  timestamp: string
-}
 
 export default defineEventHandler(async (event) => {
     const config = useRuntimeConfig(event)
@@ -26,7 +18,7 @@ export default defineEventHandler(async (event) => {
         })
     }
 
-    const records = await $fetch<ApiPriceRecord[]>(
+    const records = await $fetch<HoldingPrice[]>(
         `${config.public.apiBase}${topicRoutes[type]}/${encodeURIComponent(id)}/history`
     )
 

@@ -35,21 +35,6 @@ const formatDate = (date: Date): string => {
   })[props.period]
 }
 
-/*// This is only for mock data
-const {data, status, error} = await useFetch<HoldingPrice[]>(
-  () => `/api/holdingPrice`,
-  {
-    query: {
-      id: props.id
-    }
-  }
-)
-console.log('Holding ID:', props.id)
-console.log('API data:', data.value)
-console.log('API error:', error.value)
-console.log('Fetch status:', status.value)
-*/
-
 // Use this when the api endpoint is up and running
 const {data, error, status} = await useAsyncData<ApiPriceRecord[]>(
   `chart-${props.type}-${props.id}`,
@@ -70,12 +55,6 @@ const {data, error, status} = await useAsyncData<ApiPriceRecord[]>(
   }
 )
 
-// Logs for debugging
-console.log('Holding ID:', props.id)
-console.log('API data:', data.value)
-console.log('API error:', error.value)
-console.log('Fetch status:', status.value)
-
 const sortedRecords = computed(() =>
   [...data.value].sort(
     (a,b) =>
@@ -84,7 +63,7 @@ const sortedRecords = computed(() =>
   )
 )
 
-const latest = computed(() => data.value?.at(-1))
+const latest = computed(() => sortedRecords.value?.at(-1))
 
 const chartData = computed(() =>
   sortedRecords.value.map(record => ({

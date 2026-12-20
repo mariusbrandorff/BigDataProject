@@ -6,7 +6,7 @@ import {
   type Row 
 } from '@tanstack/table-core'
 
-import type { Holding, HoldingType } from '~/types'
+import type { Holding, HoldingPrice, HoldingType } from '~/types'
 
 const UButton = resolveComponent('UButton')
 const UBadge = resolveComponent('UBadge')
@@ -28,12 +28,6 @@ const pagination = ref({
   pageSize: 10
 })
 
-/*
-const { data, status } = await useFetch<Holding[]>('/api/holdings', {
-  lazy: true,
-  default: () => []
-})*/
-
 const {data, status, error} = await useAsyncData<Holding[]>(
   `all-holdings`,
   () => $fetch<Holding[]>(
@@ -42,6 +36,50 @@ const {data, status, error} = await useAsyncData<Holding[]>(
   {
     default: () => []
   }
+)
+
+const prices = ref<Record<string, HoldingPrice | null>>({})
+async function fetchHoldingPrices() {
+  try {
+    const results = await Promise.all(
+      data.value.map(async (holding) => {
+        const key = `${holding.type}:${holding.id}`
+
+        try {
+          const records = await $fetch<HoldingPrice[]>(
+            `/api/holdings/${encodeURIComponent(holding.name)}/price`,
+            {
+              query: {
+                type: holding.type
+              }
+            }
+          )
+
+          const latest = records.length ? [...records].sort(
+            (a, b) =>
+              new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime()
+          )[0] : null
+
+          return [key, latest] as const
+        } catch (error) {
+            console.error(`Price fetch failed for ${holding.name}:`, error)
+            return [key, null] as const
+        }
+      })
+    )
+    prices.value = Object.fromEntries(results)
+  } catch (error) {
+    console.error(`Failed to fetch holding prices:`, error)
+  }
+}
+
+watch (
+  data, 
+  (holdings) => {
+    if (holdings.length) {
+      fetchHoldingPrices()
+    }
+  }, {immediate: true}
 )
 
 const holdings = computed(() => 
@@ -110,7 +148,7 @@ function getRowItems(row: Row<Holding>) {
       icon: 'i-lucide-chart-line',
       onSelect() {
         navigateTo({
-            path: `/holdings/${row.original.id}/holding`,
+            path: `/holdings/${encodeURIComponent(row.original.name)}/holding`,
             query: {
               type: row.original.type
             }
@@ -161,6 +199,32 @@ const columns: TableColumn<Holding>[] = [
       return h('div', { class: 'flex flex-col gap-1' }, [
         h('p', { class: 'font-medium text-highlighted' }, row.original.name),
         h('p', { class: 'text-sm text-muted' }, row.original.id)
+      ])
+    }
+  },
+  {
+    id: 'price',
+    header: 'Current price',
+    cell: ({ row }) => {
+      const key = `${row.original.type}:${row.original.id}`
+      const price = prices.value[key]
+
+      if (!price) {
+          return h('span', {
+            class: 'text-muted text-sm'
+          }, 'No price')
+      }
+
+      return h('div', {
+          class: 'flex flex-col gap-1'
+      }, [
+        h('span', {
+            class: 'font-semibold text-highlighted'
+        }, `$${price.bid.toFixed(2)}`),
+
+        h('span', {
+            class: 'text-xs text-muted'
+        }, `High: $${price.high.toFixed(2)} · Low: $${price.low.toFixed(2)}`),
       ])
     }
   },
