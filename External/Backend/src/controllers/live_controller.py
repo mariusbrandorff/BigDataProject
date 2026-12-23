@@ -1,3 +1,4 @@
+from dataclasses import dataclass
 from datetime import datetime
 import io
 import json
@@ -8,16 +9,31 @@ from litestar import Controller, WebSocket, websocket
 from litestar.di import NamedDependency
 from litestar.exceptions import WebSocketDisconnect
 from litestar.handlers import send_websocket_stream
+import msgspec
 import pandas as pd
 
 from src.hub import Hub
 
+class VolatilityTick(msgspec.Struct):
+    id: str
+    topic: str
+    observed_variance: float
+    predicted_variance: float
+    predicted_volatility: float
+    timestamp: datetime
+{
+	"id": "XAUUSD",
+	"topic": "biquote",
+	"observed_variance": 0.00010002910687471863,
+	"predicted_variance": 9.981176327073161e-05,
+	"predicted_volatility": 0.009990583730229761,
+	"timestamp": "2026-12-22T23:47:45"
+}
 
 class LiveController(Controller):
     """docstring for LiveController."""
-    
-    path = "/live"
 
+    path = "/live"
 
     @websocket("/")
     async def handler(self, hub: NamedDependency[Hub], socket: WebSocket) -> None:
@@ -30,22 +46,39 @@ class LiveController(Controller):
             "cs": ["openskin_out_parquet", "openskin_out_volatility"],
             "pokemon": ["tcgdex_out_parquet", "tcgdex_out_volatility"],
         }
-        filtered: list[tuple[str, str]] = [] # List of (topic, id) tuples to filter messages by
+        filtered: list[
+            tuple[str, str]
+        ] = []  # List of (topic, id) tuples to filter messages by
 
         async def handle_stream() -> AsyncGenerator[str, None]:
             while not should_stop.is_set():
                 try:
-                    # TODO: Split the volatility and the not volatility
                     event = await queue.get()
+                    if (len(filtered) == 0): # Not requesting anything just keep waiting
+                        continue
+
+                    if event.topic.endswith("out_volatility"):
+                        # Volatility
+                        tick = msgspec.json.decode(event.value, type=VolatilityTick)
+                        if filtered and (event.topic, tick.id) in filtered:
+                            yield msgspec.json.encode({"type": "volatility", "value": tick}).decode()
+                        continue
 
                     buffer = io.BytesIO(event.value)
-                    df = pd.read_parquet(buffer).astype({"id": "string[pyarrow]", "bid": "double[pyarrow]", "high": "double[pyarrow]", "low": "double[pyarrow]", "timestamp": "timestamp[us][pyarrow]"})
-                    
+                    df = pd.read_parquet(buffer).astype(
+                        {
+                            "id": "string[pyarrow]",
+                            "bid": "double[pyarrow]",
+                            "high": "double[pyarrow]",
+                            "low": "double[pyarrow]",
+                            "timestamp": "timestamp[us][pyarrow]",
+                        }
+                    )
+
                     # Get id from dataframe
                     filtered_events = []
                     for f in df.itertuples():
                         if filtered and (event.topic, f.id) not in filtered:
-                            print(event.topic, f.id, "Not in filter")
                             continue
 
                         # Serialize it and send it over websocket.
@@ -55,23 +88,31 @@ class LiveController(Controller):
                             "bid": f.bid,
                             "high": f.high,
                             "low": f.low,
-                            "timestamp": f.timestamp.isoformat() # type: ignore
+                            "timestamp": f.timestamp.isoformat(),  # type: ignore
                         }
                         filtered_events.append(serialized_event)
                     if len(filtered_events) > 0:
-                        yield json.dumps(filtered_events)
+                        yield json.dumps({"type": "events", "value": filtered_events})
                 except Exception as e:
                     await socket.send_json({"error": str(e)})
                     should_stop.set()
 
         async def handle_receive() -> Any:
+            nonlocal filtered
             await socket.send_json({"handle_receive": "start"})
             async for event in socket.iter_json():
                 if event.get("type") == "filter":
-                    filtered = [(topic_translation[x[0]], x[1]) for x in event.get("filter", [])]
-                    await socket.send_json({"handle_receive": "filter_updated", "filter": filtered})
+                    _filter: list[tuple[str, str]] = event.get("filter")
+                    filtered = [
+                        (topic, x[1]) for x in _filter for topic in topic_translation[x[0]]
+                    ]
+                    await socket.send_json(
+                        {"handle_receive": "filter_updated", "filter": filtered}
+                    )
                 else:
-                    await socket.send_json({"handle_receive": "unknown_event", "event": event})
+                    await socket.send_json(
+                        {"handle_receive": "unknown_event", "event": event}
+                    )
 
         try:
             async with anyio.create_task_group() as tg:
@@ -80,4 +121,3 @@ class LiveController(Controller):
         except WebSocketDisconnect:
             should_stop.set()
 
-    
