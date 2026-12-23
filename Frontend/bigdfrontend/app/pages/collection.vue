@@ -9,7 +9,6 @@ import {
 import type { Holding, HoldingPrice, HoldingType } from '~/types'
 
 const UButton = resolveComponent('UButton')
-const UBadge = resolveComponent('UBadge')
 const UDropdownMenu = resolveComponent('UDropdownMenu')
 const UCheckbox = resolveComponent('UCheckbox')
 
@@ -124,6 +123,34 @@ const typeColors: Record<HoldingType, string> = {
   pokemon: '#a78bfa',
   stocks: '#60a5fa'
 }
+
+function formatCurrency(value: number) {
+  const currencyFormatter = new Intl.NumberFormat('en-US', {
+    style: 'currency',
+    currency: 'USD',
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2
+  })
+  return currencyFormatter.format(value)
+}
+
+function getEachCategoryValue(type: HoldingType) {
+  return data.value
+    .filter(holding => holding.type === type)
+    .reduce((sum, holding) => {
+      const key = `${holding.type}:${holding.id}`
+      const price = prices.value[key]
+
+      return sum + (price?.bid ?? 0)
+    }, 0)
+}
+
+const categoryValues = computed(() => ({
+  pokemon: getEachCategoryValue('pokemon'),
+  cs: getEachCategoryValue('cs'),
+  stocks: getEachCategoryValue('stocks'),
+}))
+
 
 function getRowItems(row: Row<Holding>) {
   return [
@@ -312,31 +339,52 @@ const totalCategories = computed(() => {
         </UCard>
 
         <UCard>
-          <p class="text-sm text-muted">Categories represented</p>
+          <p class="text-sm text-muted">Total value of collection:</p>
           <p class="text-2xl font-semibold">
-            {{ totalCategories }}
+            {{ formatCurrency(categoryValues.cs+categoryValues.pokemon+categoryValues.stocks) }}
           </p>
         </UCard>
 
-        <UCard>
-          <p class="text-sm text-muted">Counter-Strike</p>
-          <p class="text-2xl font-semibold">
-            {{ categoryCounts.cs }}
-          </p>
+        <UCard class="relative overflow-hidden">
+          <div class="absolute left-0 top-0 h-full w-1 rounded-l-lg" style="background-color: #d2ac31" />
+          
+          <div class="pl-2">
+              <p class="text-sm font-medium text-muted">Counter-Strike</p>
+              <p class="text-2xl font-semibold mt-1">
+                {{ formatCurrency(categoryValues.cs) }}
+              </p>
+              <p class="text-xs text-muted mt-2">
+                {{ categoryCounts.cs }} {{categoryCounts.cs === 1 ? 'holding' : 'holdings'}}
+              </p>
+          </div>
         </UCard>
 
-        <UCard>
-          <p class="text-sm text-muted">Pokémon</p>
-          <p class="text-2xl font-semibold">
-            {{ categoryCounts.pokemon }}
-          </p>
+        <UCard class="relative overflow-hidden">
+          <div class="absolute left-0 top-0 h-full w-1 rounded-l-lg" style="background-color: #a78bfa" />
+          
+          <div class="pl-2">
+              <p class="text-sm font-medium text-muted">Pokémon</p>
+              <p class="text-2xl font-semibold mt-1">
+                {{ formatCurrency(categoryValues.pokemon) }}
+              </p>
+              <p class="text-xs text-muted mt-2">
+                {{ categoryCounts.pokemon }} {{categoryCounts.pokemon === 1 ? 'holding' : 'holdings'}}
+              </p>
+          </div>
         </UCard>
-        
-        <UCard>
-          <p class="text-sm text-muted">Stocks</p>
-          <p class="text-2xl font-semibold">
-            {{ categoryCounts.stocks }}
-          </p>
+
+        <UCard class="relative overflow-hidden">
+          <div class="absolute left-0 top-0 h-full w-1 rounded-l-lg" style="background-color: #60a5fa" />
+          
+          <div class="pl-2">
+              <p class="text-sm font-medium text-muted">Stocks & Asset</p>
+              <p class="text-2xl font-semibold mt-1">
+                {{ formatCurrency(categoryValues.stocks) }}
+              </p>
+              <p class="text-xs text-muted mt-2">
+                {{ categoryCounts.stocks }} {{categoryCounts.stocks === 1 ? 'holding' : 'holdings'}}
+              </p>
+          </div>
         </UCard>
         
       </div>
