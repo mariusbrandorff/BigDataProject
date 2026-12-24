@@ -1,6 +1,8 @@
+from datetime import datetime
 import io
 import json
 import os
+from typing import cast
 
 
 from pyspark.sql import SparkSession, DataFrame
@@ -163,13 +165,14 @@ def process_batch(batch: DataFrame, batch_id: int):
     prices = prices.orderBy("id", "timestamp")
     
     results = []
-    for row in prices.toLocalIterator():
+    rows = list(prices.toLocalIterator())
+    for row in rows:
         if row.high is None or row.low is None:
             continue
         
         
         
-        print(row.asDict(), flush=True)
+        # print(row.asDict(), flush=True)
         topic = row.topic.removesuffix("_out_parquet")
         
         result = analyser.analyse_model(
@@ -197,6 +200,38 @@ def process_batch(batch: DataFrame, batch_id: int):
             .option("kafka.bootstrap.servers", os.environ.get("BOOTSTRAP_SERVERS") or "localhost:9092")
             .save()
         )
+    # Write to hdfs
+    
+    path = os.environ.get("HDFS_PATH") or "./tmp/spark"
+
+    value_schema = """
+        id STRING,
+        topic STRING,
+        observed_variance DOUBLE,
+        predicted_variance DOUBLE,
+        predicted_volatility DOUBLE,
+        timestamp TIMESTAMP
+    """
+
+    if results:
+        output = (
+            batch.sparkSession
+            .createDataFrame(results, schema=["topic", "key", "value"])
+            .select(F.from_json("value", value_schema).alias("v"))
+            .select("v.*")
+            .withColumn("dt", F.date_format("timestamp", "yyyy-MM-dd"))
+        )
+        (
+            output.write
+            .format("parquet")
+            .mode("append")
+            .partitionBy("topic", "dt", "id")
+            .option("path", path)
+            .option("compression", "zstd")
+            .save()
+        )
+        
+
     print(f"Predictions ready: {len(results)}")
     print(f"Loaded models: {len(analyser.models)}")
     print(f"Available models: {analyser.models}")

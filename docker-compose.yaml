@@ -65,6 +65,7 @@ services:
     environment:
       - BOOTSTRAP_SERVERS=broker:29092
       - TOPICS=biquote,tcgdex,openskin
+      - HDFS_PATH=hdfs://namenode/volatility
 
   spark-trainer:
     build:
