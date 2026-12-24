@@ -35,6 +35,13 @@ export default defineNuxtConfig({
     }
   },
 
+    //for the websocket
+    nitro: {
+      experimental: {
+        websocket: true,
+      },
+    },
+
   compatibilityDate: '2026-06-30',
 
   eslint: {

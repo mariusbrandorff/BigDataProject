@@ -35,3 +35,12 @@ export interface HoldingHistory {
   holding: Holding
   prices: HoldingPrice[]
 }
+
+export interface VolatilityTick {
+  id: string
+  topic: string
+  observed_variance: number
+  predicted_variance: number
+  predicted_volatility: number
+  timestamp: string
+}

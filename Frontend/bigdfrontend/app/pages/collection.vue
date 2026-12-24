@@ -37,6 +37,27 @@ const {data, status, error} = await useAsyncData<Holding[]>(
   }
 )
 
+const {
+  volatility,
+  livePrices,
+  connect,
+  disconnect,
+  getKey
+} = useLiveHoldings()
+
+watch(
+  data,
+  (holdings) => {
+    if (holdings.length) {
+      connect(holdings)
+    } else {
+      disconnect()
+    }
+  },
+  {immediate: true}
+)
+onUnmounted(disconnect)
+
 const prices = ref<Record<string, HoldingPrice | null>>({})
 async function fetchHoldingPrices() {
   try {
@@ -151,6 +172,26 @@ const categoryValues = computed(() => ({
   stocks: getEachCategoryValue('stocks'),
 }))
 
+function getPerformance(holding: Holding) {
+  const key = getKey(holding.type, holding.name)
+
+  const baseline = prices.value[key]
+  const live = livePrices.value[key]
+  const tick = volatility.value[key]
+
+  if (!baseline || !live || baseline.bid === 0) {
+    return {
+      change: null,
+      volatility: tick?.predicted_volatility ?? null
+    }
+  }
+
+  return {
+    change: ((live.bid - baseline.bid) / baseline.bid) * 100,
+    volatility: tick?.predicted_volatility ?? null
+  }
+}
+
 
 function getRowItems(row: Row<Holding>) {
   return [
@@ -255,6 +296,41 @@ const columns: TableColumn<Holding>[] = [
       ])
     }
   },
+
+  {
+    id: 'performance',
+    header: 'Performance',
+    cell: ({ row  }) => {
+      const performance = getPerformance(row.original)
+
+      return h('div', {
+        class: 'flex flex-col gap-1'
+      }, [
+        h('span', {
+          class: [
+          'font-semibold',
+          performance.change === null
+            ? 'text-muted'
+            : performance.change >= 0
+              ? 'text-success'
+              : 'text-error'
+          ]
+        }, performance.change === null 
+          ? '-'
+          : `${performance.change >= 0 ? '+' : ''}${performance.change.toFixed(2)}%`
+        ),
+
+        h('span', {
+          class: 'text-xs text-muted'
+        }, performance.volatility === null 
+          ? 'Volatility: -'
+          : `Volatility: ${(performance.volatility * 100).toFixed(2)}%`
+        )
+      ])
+    }
+  },
+
+
   {
     accessorKey: 'type',
     header: 'Category',
