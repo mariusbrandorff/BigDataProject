@@ -55,7 +55,6 @@ services:
       - bash
       - -c
       - |
-        hdfs dfs -rm -r /volatility
         until hdfs dfs -mkdir -p /tmp /user/hive/warehouse /ingestion/parquet /volatility; do sleep 3; done
         hdfs dfs -chmod 1777 /tmp
         hdfs dfs -chown -R hive /user/hive
