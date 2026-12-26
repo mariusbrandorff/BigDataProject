@@ -74,8 +74,6 @@ class Hub:
                         key=message.key,
                         value=message.value,
                     )
-                    for queue in self.queues:
-                        queue.put_nowait(hub_message)
 
                     if topic_partition.topic.endswith("_out_volatility"):
                         try:
@@ -90,3 +88,6 @@ class Hub:
 
                         except Exception as e:
                             print(f"[HUB] Invalid volatility message: {e}", flush=True)
+
+                    for queue in self.queues:
+                        queue.put_nowait(hub_message)

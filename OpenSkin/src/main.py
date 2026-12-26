@@ -18,6 +18,15 @@ def main():
     )
 
     parser.add_argument(
+        "-H",
+        "--hive-host",
+        dest="hive_host",
+        action=EnvDefault,
+        envvar="HIVE_HOST",
+        help="HiveServer2 host and port",
+    )
+
+    parser.add_argument(
         "-i",
         "--in",
         dest="in_topic",
@@ -41,7 +50,8 @@ def main():
     kafkaHandler = OpenSkinHandler(
         in_topic=args.in_topic,
         out_topic=args.out_topic,
-        bootstrap_servers=args.bootstrap_server
+        bootstrap_servers=args.bootstrap_server,
+        hive_host=args.hive_host,
     )
 
     kafkaHandler.start()
