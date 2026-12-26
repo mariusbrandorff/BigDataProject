@@ -20,36 +20,36 @@ class TCGDexTransformer(ATransformer):
             prices = record.get("tcgplayer")
 
             if not prices:
-                self.LOGGER.warn(f"{record['id']} doesn't have a price from tcgplayer")
+                self.LOGGER.warning(
+                    f"{record['id']} doesn't have a price from tcgplayer"
+                )
                 continue
 
             if isinstance(prices, str):
                 prices = json.loads(prices)
 
+            price = prices.get("normal")
+
+            if not isinstance(price, dict):
+                continue
+
             timestamp = prices.get("updated") or record["observed_at"]
+            card_id = f"{record['id']}_normal"
 
-            for variant, price in prices.items():
-                card_id = f"{record['id']}_{variant}"
+            key = (card_id, source, timestamp)
 
-                if not isinstance(price, dict):
-                    self.LOGGER.warn(f"Price for '{card_id}' not a dictionary, it is: {price}")
-                    continue
+            if key in seen:
+                continue
 
-                key = (card_id, source, timestamp)
+            seen.add(key)
 
-                if key in seen:
-                    self.LOGGER.warn(f"Key already seen for {card_id}")
-                    continue
-
-                seen.add(key)
-
-                groups.setdefault(source, []).append({
-                    "id": card_id,
-                    "bid": price.get("marketPrice"),
-                    "high": price.get("highPrice"),
-                    "low": price.get("lowPrice"),
-                    "timestamp": timestamp,
-                })
+            groups.setdefault(source, []).append({
+                "id": card_id,
+                "bid": price.get("marketPrice"),
+                "high": price.get("highPrice"),
+                "low": price.get("lowPrice"),
+                "timestamp": timestamp,
+            })
 
         return groups
     
