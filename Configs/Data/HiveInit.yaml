@@ -1,0 +1,77 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: hive-init-sql
+data:
+  init.sql: |
+    -- Paste the contents of TestingTools/hive/init.sql below.
+    -- Keep the SQL indented under this line.
+    CREATE DATABASE IF NOT EXISTS analytics LOCATION 'hdfs://namenode:9000/user/hive/warehouse/';
+
+    CREATE EXTERNAL TABLE IF NOT EXISTS analytics.events (
+      id			STRING,
+      `timestamp`	TIMESTAMP,
+      bid			DOUBLE,
+      high			DOUBLE,
+      low			DOUBLE
+    )
+    PARTITIONED BY (topic STRING, source STRING, dt STRING)
+    STORED AS PARQUET
+    LOCATION 'hdfs://namenode:9000/ingestion/parquet/'
+    TBLPROPERTIES ('discover.partitions'='true');
+
+    CREATE EXTERNAL TABLE IF NOT EXISTS analytics.volatility (
+      observed_variance		DOUBLE,
+      predicted_variance		DOUBLE,
+      predicted_volatility	DOUBLE,
+      `timestamp` 			TIMESTAMP
+    )
+    PARTITIONED BY (topic STRING, dt STRING, id STRING)
+    STORED AS PARQUET
+    LOCATION 'hdfs://namenode:9000/volatility/'
+    TBLPROPERTIES ('discover.partitions'='true');
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: hive-init-sql
+spec:
+  backoffLimit: 5
+  template:
+    spec:
+      restartPolicy: OnFailure
+      containers:
+        - name: run-init-sql
+          image: apache/hive:4.2.1
+          command: ["/bin/sh", "-ec"]
+          args:
+            - |
+              until beeline -u 'jdbc:hive2://hiveserver2:10000/default' \
+                -e 'SELECT 1'; do
+                echo "Waiting for HiveServer2..."
+                sleep 5
+              done
+
+              echo "Initializing Hive tables..."
+
+              beeline -u 'jdbc:hive2://hiveserver2:10000/default' \
+                --force=false \
+                -e "$(sed '/^[[:space:]]*--/d' /sql/init.sql)"
+
+              beeline -u 'jdbc:hive2://hiveserver2:10000/default' \
+                -e 'DESCRIBE analytics.events; DESCRIBE analytics.volatility;'
+
+              echo "Hive initialization completed successfully."
+          env:
+            - name: TERM
+              value: dumb
+            - name: HADOOP_CLIENT_OPTS
+              value: --enable-preview --enable-native-access=ALL-UNNAMED
+          volumeMounts:
+            - name: init-sql
+              mountPath: /sql
+              readOnly: true
+      volumes:
+        - name: init-sql
+          configMap:
+            name: hive-init-sql

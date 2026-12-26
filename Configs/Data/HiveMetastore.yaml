@@ -1,3 +1,4 @@
+---
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -5,71 +6,50 @@ metadata:
   labels:
     app: hive-metastore
 data:
-  metastore-site.xml: |-
+  hive-site.xml: |
     <configuration>
-        <!-- Hive Metastore configuration -->
-        <property>
-            <name>metastore.task.threads.always</name>
-            <value>org.apache.hadoop.hive.metastore.events.EventCleanerTask</value>
-        </property>
-        <property>
-            <name>metastore.expression.proxy</name>
-            <value>org.apache.hadoop.hive.metastore.DefaultPartitionExpressionProxy</value>
-        </property>
-        <property>
-            <name>metastore.storage.schema.reader.impl</name>
-            <value>org.apache.hadoop.hive.metastore.SerDeStorageSchemaReader</value>
-        </property>
-        <property>
-            <name>metastore.metastore.event.db.notification.api.auth</name>
-            <value>false</value>
-        </property>    
-        
-        <!-- Hive configuration -->
-        <property>
-            <name>hive.metastore.uris</name>
-            <value>thrift://hive-metastore:9083</value>
-        </property>
-        <property>
-            <name>datanucleus.autoCreateSchema</name>
-            <value>true</value>
-        </property>
         <property>
             <name>hive.metastore.schema.verification</name>
             <value>true</value>
         </property>
+
         <property>
             <name>hive.metastore.warehouse.dir</name>
             <value>/user/hive/warehouse</value>
-            <description>Location of default database for the warehouse</description>
         </property>
-        
-        <!-- PostgresSQL configuration -->
+
         <property>
             <name>javax.jdo.option.ConnectionURL</name>
             <value>jdbc:postgresql://postgresql:5432/hive</value>
         </property>
+
         <property>
             <name>javax.jdo.option.ConnectionDriverName</name>
             <value>org.postgresql.Driver</value>
         </property>
+
         <property>
             <name>javax.jdo.option.ConnectionUserName</name>
-            <value>root</value>
+            <value>hive</value>
         </property>
+
         <property>
             <name>javax.jdo.option.ConnectionPassword</name>
-            <value>pwd1234</value>
+            <value>hive</value>
         </property>
         
-        <!-- Hadoop Configuration -->
+    </configuration>
+
+  core-site.xml: |
+    <configuration>
         <property>
             <name>fs.defaultFS</name>
             <value>hdfs://namenode:9000</value>
         </property>
+
         <property>
             <name>hadoop.http.staticuser.user</name>
-            <value>root</value>
+            <value>hive</value>
         </property>
         <property>
             <name>hadoop.proxyuser.hive.hosts</name>
@@ -87,85 +67,12 @@ data:
             <name>dfs.client.use.datanode.hostname</name>
             <value>true</value>
         </property>
+
         <property>
             <name>dfs.replication</name>
             <value>3</value>
         </property>
-        
-        <!-- S3A Configuration
-        <property>
-            <name>fs.defaultFS</name>
-            <value>s3a://minio:9000</value>
-        </property>
-        <property>
-            <name>fs.s3a.connection.ssl.enabled</name>
-            <value>false</value>
-        </property>
-        <property>
-            <name>fs.s3a.impl</name>
-            <value>org.apache.hadoop.fs.s3a.S3AFileSystem</value>
-        </property>
-        <property>
-            <name>fs.s3a.endpoint</name>
-            <value>http://minio:9000</value>
-        </property>
-        <property>
-            <name>fs.s3a.access.key</name>
-            <value>admin</value>
-        </property>
-        <property>
-            <name>fs.s3a.secret.key</name>
-            <value>password</value>
-        </property>
-        <property>
-            <name>fs.s3a.path.style.access</name>
-            <value>true</value>
-        </property>
-        -->
     </configuration>
-
-  metastore-log4j2.properties: |
-    # Define the root logger with a console appender
-     log4j.rootLogger = INFO, console
-    
-     # Console appender configuration
-     log4j.appender.console = org.apache.log4j.ConsoleAppender
-     log4j.appender.console.target = System.out
-     log4j.appender.console.layout = org.apache.log4j.PatternLayout
-     log4j.appender.console.layout.ConversionPattern = %d{ISO8601} [%t] %-5p %c{2} - %m%n
-    
-     # Set the logging level for specific categories
-     log4j.logger.org.apache.hadoop = WARN
----
-apiVersion: v1
-kind: ConfigMap
-metadata:
-  name: hive-metastore-entrypoint
-  labels:
-    app: hive-metastore
-data:
-  entrypoint.sh: |-
-    #!/bin/bash
-  
-    export HADOOP_VERSION=3.3.1
-    export METASTORE_VERSION=3.1.2
-    export AWS_SDK_VERSION=1.11.901
-    export LOG4J_VERSION=2.8.2
-    
-    export JAVA_HOME=/usr/local/openjdk-8
-    export HADOOP_HOME=/opt/hadoop-${HADOOP_VERSION}
-    export HADOOP_CLASSPATH=${HADOOP_HOME}/share/hadoop/tools/lib/aws-java-sdk-bundle-${AWS_SDK_VERSION}.jar:${HADOOP_HOME}/share/hadoop/tools/lib/hadoop-aws-${HADOOP_VERSION}.jar:${HIVE_HOME}/lib/log4j-core-${LOG4J_VERSION}.jar:${HIVE_HOME}/lib/log4j-api-${LOG4J_VERSION}.jar:${HIVE_HOME}/lib/log4j-1.2-api-${LOG4J_VERSION}.jar:${HIVE_HOME}/lib/log4j-slf4j-impl-${LOG4J_VERSION}.jar
-    export HIVE_HOME=/opt/apache-hive-metastore-${METASTORE_VERSION}-bin
-    
-    # Check if schema exists
-    ${HIVE_HOME}/bin/schematool -dbType postgres -info
-  
-    if [ $? -eq 1 ]; then
-      echo "Getting schema info failed. Probably not initialized. Initializing..."
-      ${HIVE_HOME}/bin/schematool -dbType postgres -initSchema
-    fi
-  
-    ${HIVE_HOME}/bin/start-metastore
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -175,9 +82,14 @@ metadata:
     app: hive-metastore
 spec:
   replicas: 1
+
+  strategy:
+    type: Recreate
+
   selector:
     matchLabels:
       app: hive-metastore
+
   template:
     metadata:
       labels:
@@ -185,33 +97,64 @@ spec:
     spec:
       initContainers:
         - name: init-wait-db
-          image: busybox:latest
-          command: [ "/bin/sh", "-c" ]
+          image: busybox:1.38.0
+          command: ["/bin/sh", "-c"]
           args:
             - |
-              until nc -z -v -w90 postgresql 5432; do
-                echo "Waiting for Hive Metastore DB to be ready..."
+              until nc -z postgresql 5432; do
+                echo "Waiting for Hive Metastore DB..."
                 sleep 5
               done
+        - name: download-postgres-driver
+          image: curlimages/curl:8.12.1
+          command: ["/bin/sh", "-ec"]
+          args:
+            - |
+              curl -fSL \
+                https://repo.maven.apache.org/maven2/org/postgresql/postgresql/42.7.5/postgresql-42.7.5.jar \
+                -o /jdbc/postgres.jar
+          volumeMounts:
+            - name: postgres-driver
+              mountPath: /jdbc
       containers:
         - name: metastore
-          image: rtdl/hive-metastore:3.1.2
-          command: [ "bash", "entrypoint/entrypoint.sh" ]
+          image: apache/hive:4.2.1
+
+          env:
+            - name: SERVICE_NAME
+              value: metastore
+
+            - name: DB_DRIVER
+              value: postgres
+
+            - name: HIVE_CUSTOM_CONF_DIR
+              value: /hive_custom_conf
+
           ports:
             - containerPort: 9083
               name: thrift
+
+          readinessProbe:
+            tcpSocket:
+              port: 9083
+            initialDelaySeconds: 10
+            periodSeconds: 5
+
           volumeMounts:
             - name: hive-config
-              mountPath: /opt/apache-hive-metastore-3.1.2-bin/conf
-            - name: entrypoint
-              mountPath: /opt/entrypoint
+              mountPath: /hive_custom_conf
+              readOnly: true
+            - name: postgres-driver
+              mountPath: /opt/hive/lib/postgres.jar
+              subPath: postgres.jar
+              readOnly: true
+
       volumes:
         - name: hive-config
           configMap:
             name: hive-metastore-config
-        - name: entrypoint
-          configMap:
-            name: hive-metastore-entrypoint
+        - name: postgres-driver
+          emptyDir: {}
 ---
 apiVersion: v1
 kind: Service

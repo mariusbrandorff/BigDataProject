@@ -1,0 +1,35 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: processing-analyser
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: processing-analyser
+  template:
+    metadata:
+      labels:
+        app: processing-analyser
+    spec:
+      initContainers:
+        - name: wait-for-broker
+          image: busybox:1.38.0
+          command: ['sh', '-c', 'until nc -z broker 29092; do echo waiting for broker; sleep 2; done;']
+      containers:
+        - name: analyser
+          image: ghcr.io/official-acki/bigdataproject/processing-analyser:latest
+          env:
+            - name: BOOTSTRAP_SERVER
+              value: broker:29092
+            - name: TOPICS
+              value: biquote,tcgdex,openskin
+            - name: HDFS_PATH
+              value: http://namenode:9870
+          resources:
+            requests:
+              memory: "512Mi"
+              cpu: "500m"
+            limits:
+              memory: "4Gi"
+              cpu: "2"

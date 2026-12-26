@@ -1,0 +1,25 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: transformer
+spec:
+  selector:
+    matchLabels:
+      app: transformer
+  template:
+    metadata:
+      labels:
+        app: transformer
+    spec:
+      containers:
+      - name: transformer
+        image: ghcr.io/official-acki/bigdataproject/ingestion-transformer:latest
+        env:
+        - name: BOOTSTRAP_SERVERS
+          value: kafka:29092
+        - name: HDFS_NAMENODE
+          value: hdfs://namenode:9870
+        resources:
+          limits:
+            memory: "128Mi"
+            cpu: "500m"

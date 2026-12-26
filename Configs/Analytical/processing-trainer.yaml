@@ -1,0 +1,40 @@
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: processing-trainer
+spec:
+  schedule: "0 */6 * * *"
+
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 2
+
+  jobTemplate:
+    spec:
+      template:
+        spec:
+          initContainers:
+            - name: wait-for-broker
+              image: busybox:1.38.0
+              command: ['sh', '-c', 'until nc -z broker 29092; do echo waiting for broker; sleep 2; done;']
+            - name: wait-for-hive-metastore
+              image: busybox
+              command: ['sh', '-c', 'until nc -z hive-metastore 9083; do echo waiting for hive-metastore; sleep 2; done;']  
+          containers:
+            - name: trainer
+              image: ghcr.io/official-acki/bigdataproject/processing-trainer:latest
+              env:
+                - name: BOOTSTRAP_SERVER
+                  value: broker:29092
+                - name: TOPICS
+                  value: biquote,tcgdex,openskin
+                - name: HIVE_METASTORE_URI
+                  value: thrift://hive-metastore:9083
+              resources:
+                requests:
+                  memory: "512Mi"
+                  cpu: "500m"
+                limits:
+                  memory: "4Gi"
+                  cpu: "2"
+          restartPolicy: OnFailure
