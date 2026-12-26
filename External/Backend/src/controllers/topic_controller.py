@@ -3,6 +3,8 @@ from datetime import date, datetime, timedelta
 from dateutil.relativedelta import relativedelta
 from typing import Annotated, Sequence
 
+import anyio
+
 from sqlalchemy import and_, select
 
 from litestar import Controller, get, post
@@ -83,4 +85,5 @@ class TopicController(Controller):
     async def subscribe(self, kafka_producer: NamedDependency[KafkaProducer], id: str) -> None:
         if not self.subscribe_valid(id):
             raise HTTPException(status_code=400, detail=f"Invalid id: {id}")
-        kafka_producer.send(f"{self.topic}_in", id.encode("utf-8"))
+        future = kafka_producer.send(f"{self.topic}_in", id.encode("utf-8"))
+        await anyio.to_thread.run_sync(lambda: future.get(timeout=10))

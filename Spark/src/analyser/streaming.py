@@ -12,7 +12,7 @@ from kafka.admin import KafkaAdminClient, NewTopic
 
 from src.analyser.modelStore import ModelStore, VolatilityModel
 
-
+latest_prices = {}
 analyser = ModelStore()
 
 from pyspark.sql.types import (
@@ -110,6 +110,8 @@ def decode_price_data(stream: DataFrame) -> DataFrame:
     )
     
 def process_batch(batch: DataFrame, batch_id: int):
+
+    results = []
     
     model_data = (
         batch
@@ -152,6 +154,24 @@ def process_batch(batch: DataFrame, batch_id: int):
         
         analyser.update_model(data["topic"], data["id"], model)
         print(f"Loaded model for {data['id']}")
+
+        key = (data["topic"], data["id"])
+        cached = latest_prices.get(key)
+
+        if cached is not None:
+            result = analyser.analyse_model(
+                topic=data["topic"],
+                asset_id=data["id"],
+                high=cached["high"],
+                low=cached["low"]
+            )
+            if result is not None:
+                result["timestamp"] = cached["timestamp"].isoformat()
+                results.append((
+                    f"{data['topic']}_out_volatility",
+                    data["id"],
+                    json.dumps(result)
+                ))
         
     price_data = (
         batch.filter(
@@ -164,7 +184,6 @@ def process_batch(batch: DataFrame, batch_id: int):
     
     prices = prices.orderBy("id", "timestamp")
     
-    results = []
     rows = list(prices.toLocalIterator())
     for row in rows:
         if row.high is None or row.low is None:
@@ -174,6 +193,13 @@ def process_batch(batch: DataFrame, batch_id: int):
         
         # print(row.asDict(), flush=True)
         topic = row.topic.removesuffix("_out_parquet")
+        key = (topic, row.id)
+
+        latest_prices[key] = {
+            "high": row.high,
+            "low": row.low,
+            "timestamp": row.timestamp
+        }
         
         result = analyser.analyse_model(
             topic=topic,
