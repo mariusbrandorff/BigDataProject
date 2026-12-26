@@ -1,0 +1,35 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: processing-analyser
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: processing-analyser
+  template:
+    metadata:
+      labels:
+        app: processing-analyser
+    spec:
+      initContainers:
+        - name: wait-for-broker
+          image: busybox:1.38.0
+          command: ['sh', '-c', 'until nc -z kafka 9092; do echo waiting for kafka; sleep 2; done;']
+      containers:
+        - name: analyser
+          image: ghcr.io/official-acki/bigdataproject/processing-analyser:latest
+          env:
+            - name: BOOTSTRAP_SERVERS
+              value: kafka:9092
+            - name: TOPICS
+              value: biquote,tcgdex,openskin
+            - name: HDFS_PATH
+              value: hdfs://namenode/volatility
+          resources:
+            requests:
+              memory: "512Mi"
+              cpu: "500m"
+            limits:
+              memory: "4Gi"
+              cpu: "2"

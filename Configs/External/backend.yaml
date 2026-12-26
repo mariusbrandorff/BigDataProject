@@ -1,0 +1,49 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: backend
+spec:
+  selector:
+    matchLabels:
+      app: backend
+  template:
+    metadata:
+      labels:
+        app: backend
+    spec:
+      # initContainers:
+      #   - name: wait-for-postgresql
+      #     image: busybox:1.38.0
+      #     command: ['sh', '-c', 'until nc -z postgresql 5432; do echo waiting for postgresql; sleep 2; done;']
+      #   - name: wait-for-broker
+      #     image: busybox:1.38.0
+      #     command: ['sh', '-c', 'until nc -z broker 29092; do echo waiting for broker; sleep 2; done;']
+      containers:
+      - name: backend
+        image: ghcr.io/official-acki/bigdataproject/external-backend:latest
+        ports:
+          - containerPort: 80
+        env:
+          - name: CACHE_CONNECTION_STRING
+            value: postgresql+asyncpg://analyst:analyst@postgresql:5432/analytics
+          - name: BOOTSTRAP_SERVERS
+            value: kafka:9092
+        resources:
+          requests:
+            memory: "128Mi"
+            cpu: "100m"
+          limits:
+            memory: "512Mi"
+            cpu: "500m"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: backend
+spec:
+  selector:
+    app: backend
+  type: ClusterIP
+  ports:
+    - port: 80
+      targetPort: 80

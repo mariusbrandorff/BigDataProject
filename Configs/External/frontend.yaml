@@ -1,0 +1,45 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: frontend
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: frontend
+  template:
+    metadata:
+      labels:
+        app: frontend
+    spec:
+      # initContainers:
+      #   - name: wait-for-backend
+      #     image: busybox:1.38.0
+      #     command: ['sh', '-c', 'until nc -z backend 80; do echo waiting for backend; sleep 2; done;']
+      containers:
+        - name: frontend
+          image: ghcr.io/official-acki/bigdataproject/external-frontend:latest
+          ports:  
+            - containerPort: 3000
+          env:
+            - name: NUXT_PUBLIC_API_BASE
+              value: http://backend:80
+          resources:
+            requests:
+              memory: "128Mi"
+              cpu: "100m"
+            limits:
+              memory: "512Mi"
+              cpu: "500m"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: frontend
+spec:
+  selector:
+    app: frontend
+  type: ClusterIP
+  ports:
+    - port: 3000
+      targetPort: 3000
