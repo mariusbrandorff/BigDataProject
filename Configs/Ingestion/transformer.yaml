@@ -16,10 +16,13 @@ spec:
         image: ghcr.io/official-acki/bigdataproject/ingestion-transformer:latest
         env:
         - name: BOOTSTRAP_SERVERS
-          value: kafka:29092
-        - name: HDFS_NAMENODE
-          value: hdfs://namenode:9870
+          value: kafka:9092
+        - name: HDFS_HOST
+          value: http://namenode:9870
         resources:
+          requests:
+            memory: "256Mi"
+            cpu: "100m"
           limits:
-            memory: "128Mi"
+            memory: "512Mi"
             cpu: "500m"

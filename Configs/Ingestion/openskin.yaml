@@ -27,7 +27,7 @@ spec:
           image: ghcr.io/official-acki/bigdataproject/ingestion-openskin:latest
           env:
             - name: BOOTSTRAP_SERVER
-              value: kafka:29092
+              value: kafka:9092
             - name: HIVE_HOST
               value: hiveserver2:10000
             - name: IN_TOPIC

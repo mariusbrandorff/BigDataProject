@@ -16,7 +16,7 @@ spec:
           initContainers:
             - name: wait-for-broker
               image: busybox:1.38.0
-              command: ['sh', '-c', 'until nc -z broker 29092; do echo waiting for broker; sleep 2; done;']
+              command: ['sh', '-c', 'until nc -z kafka 9092; do echo waiting for kafka; sleep 2; done;']
             - name: wait-for-hive-metastore
               image: busybox
               command: ['sh', '-c', 'until nc -z hive-metastore 9083; do echo waiting for hive-metastore; sleep 2; done;']  
@@ -25,7 +25,7 @@ spec:
               image: ghcr.io/official-acki/bigdataproject/processing-trainer:latest
               env:
                 - name: BOOTSTRAP_SERVER
-                  value: broker:29092
+                  value: kafka:9092
                 - name: TOPICS
                   value: biquote,tcgdex,openskin
                 - name: HIVE_METASTORE_URI

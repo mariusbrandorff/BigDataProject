@@ -15,17 +15,17 @@ spec:
       initContainers:
         - name: wait-for-broker
           image: busybox:1.38.0
-          command: ['sh', '-c', 'until nc -z broker 29092; do echo waiting for broker; sleep 2; done;']
+          command: ['sh', '-c', 'until nc -z kafka 9092; do echo waiting for kafka; sleep 2; done;']
       containers:
         - name: analyser
           image: ghcr.io/official-acki/bigdataproject/processing-analyser:latest
           env:
-            - name: BOOTSTRAP_SERVER
-              value: broker:29092
+            - name: BOOTSTRAP_SERVERS
+              value: kafka:9092
             - name: TOPICS
               value: biquote,tcgdex,openskin
             - name: HDFS_PATH
-              value: http://namenode:9870
+              value: hdfs://namenode/volatility
           resources:
             requests:
               memory: "512Mi"

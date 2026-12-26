@@ -27,7 +27,7 @@ spec:
           - name: CACHE_CONNECTION_STRING
             value: postgresql+asyncpg://analyst:analyst@postgresql:5432/analytics
           - name: BOOTSTRAP_SERVERS
-            value: kafka:29092
+            value: kafka:9092
         resources:
           requests:
             memory: "128Mi"
