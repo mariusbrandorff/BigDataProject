@@ -1,3 +1,4 @@
+import json
 from asyncio import Queue
 from dataclasses import dataclass
 
@@ -19,6 +20,7 @@ class Hub:
     bootstrap_servers: str
     topics: list[str]  # Maybe not necesarily 'topics' but more what ingestion
     queues: list[Queue[HubMessage]]
+    latest_volatility: dict[tuple[str, str], bytes]
 
     def __init__(
         self,
@@ -28,16 +30,36 @@ class Hub:
         self.bootstrap_servers = bootstrap_servers
         self.topics = topics or ["biquote", "tcgdex", "openskin"]
         self.queues = []
+        self.latest_volatility = {}
 
     def subscribe(self) -> Queue[HubMessage]:
         queue = Queue()
         self.queues.append(queue)
         return queue
 
+    def get_latest_volatility(
+        self,
+        topics: list[str],
+        asset_ids: list[str],
+    ) -> list[bytes]:
+
+        return [
+            value
+            for (topic, asset_id), value in self.latest_volatility.items()
+            if topic in topics and asset_id in asset_ids
+        ]
+
     async def run(self):
         parts = ["_out_parquet", "_out_volatility"]
         topics = [f"{topic}{part}" for topic in self.topics for part in parts]
-        consumer = KafkaConsumer(*topics, bootstrap_servers=self.bootstrap_servers)
+        
+        consumer = KafkaConsumer(
+            *topics,
+            bootstrap_servers=self.bootstrap_servers,
+            auto_offset_reset="earliest",
+            enable_auto_commit=False,
+        )
+        logged_assignment = False
 
         while True:
             batch: dict[TopicPartition, list[ConsumerRecord]] = consumer.poll(

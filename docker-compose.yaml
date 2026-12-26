@@ -73,7 +73,7 @@ services:
     environment:
       - BOOTSTRAP_SERVER=broker:29092
       - TOPICS=biquote,tcgdex,openskin
-      - HIVE_METASTORE_URI=tthrift://hive-metastore:9083
+      - HIVE_METASTORE_URI=thrift://hive-metastore:9083
 
   frontend:
     build: ./Frontend/

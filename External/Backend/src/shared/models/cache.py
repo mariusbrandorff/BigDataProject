@@ -20,7 +20,7 @@ class Identifier(Base):
     id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
     """The unique identifier for the identifier. (lol)"""
 
-    identifier: Mapped[str] = mapped_column(String(32), unique=True)
+    identifier: Mapped[str] = mapped_column(String(255), unique=True) #32 var for lille til cs
     """The event id. This is the common mapped id for events across different sources."""
 
     topic: Mapped[str] = mapped_column(String(32))

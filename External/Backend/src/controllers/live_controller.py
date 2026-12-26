@@ -2,13 +2,12 @@ from dataclasses import dataclass
 from datetime import datetime
 import io
 import json
-from typing import Any, AsyncGenerator
+from typing import Any
 
 import anyio
 from litestar import Controller, WebSocket, websocket
 from litestar.di import NamedDependency
 from litestar.exceptions import WebSocketDisconnect
-from litestar.handlers import send_websocket_stream
 import msgspec
 import pandas as pd
 
@@ -50,7 +49,7 @@ class LiveController(Controller):
             tuple[str, str]
         ] = []  # List of (topic, id) tuples to filter messages by
 
-        async def handle_stream() -> AsyncGenerator[str, None]:
+        async def handle_stream() -> None:
             while not should_stop.is_set():
                 try:
                     event = await queue.get()
@@ -91,9 +90,16 @@ class LiveController(Controller):
                             "timestamp": f.timestamp.isoformat(),  # type: ignore
                         }
                         filtered_events.append(serialized_event)
-                    if len(filtered_events) > 0:
-                        yield json.dumps({"type": "events", "value": filtered_events})
+
+                    if filtered_events:
+                        print("[WS] Sending price events", flush=True)
+                        await socket.send_text(
+                            json.dumps({"type": "events", "value": filtered_events})
+                        )
+                        print("[WS] Price events sent", flush=True)
+
                 except Exception as e:
+                    print(f"[WS] Stream error: {e}", flush=True)
                     await socket.send_json({"error": str(e)})
                     should_stop.set()
 
@@ -106,6 +112,30 @@ class LiveController(Controller):
                     filtered = [
                         (topic, x[1]) for x in _filter for topic in topic_translation[x[0]]
                     ]
+
+                    volatility_topics = [
+                        topic
+                        for topic, _ in filtered
+                        if topic.endswith("_out_volatility")
+                    ]
+
+                    asset_ids = list({asset_id for _, asset_id in filtered})
+
+                    cached_predictions = hub.get_latest_volatility(
+                        volatility_topics,
+                        asset_ids,
+                    )
+
+                    for prediction in cached_predictions:
+                        await socket.send_text(
+                            msgspec.json.encode({
+                                "type": "volatility",
+                                "value": msgspec.json.decode(
+                                    prediction,
+                                    type=VolatilityTick,
+                                ),
+                            }).decode()
+                        )
                     await socket.send_json(
                         {"handle_receive": "filter_updated", "filter": filtered}
                     )
@@ -116,7 +146,7 @@ class LiveController(Controller):
 
         try:
             async with anyio.create_task_group() as tg:
-                tg.start_soon(send_websocket_stream, socket, handle_stream())
+                tg.start_soon(handle_stream)
                 tg.start_soon(handle_receive)
         except WebSocketDisconnect:
             should_stop.set()

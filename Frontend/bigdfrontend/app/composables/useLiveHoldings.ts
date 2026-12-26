@@ -31,10 +31,10 @@ export function useLiveHoldings() {
 
         socket?.close()
 
-        socket = new WebSocket(
-            `${location.protocol === 'https:' ? 'wss:' : 'ws:'}//${location.host}/_ws`
-        )
-        // socket = new WebSocket('ws://localhost:8000/live/')
+        // socket = new WebSocket(
+        //     `${location.protocol === 'https:' ? 'wss:' : 'ws:'}//${location.host}/_ws`
+        // )
+        socket = new WebSocket('ws://localhost:8000/live/')
 
         socket.onopen = () => {
             console.log ('WebSocket connected!')

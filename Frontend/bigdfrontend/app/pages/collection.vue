@@ -75,11 +75,12 @@ async function fetchHoldingPrices() {
             }
           )
 
-          const latest = records.length ? [...records].sort(
+          const latest = records.length 
+          ? [...records].sort(
             (a, b) =>
               new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime()
-          )[0] : null
-
+          )[0] ?? null
+          : null 
           return [key, latest] as const
         } catch (error) {
             console.error(`Price fetch failed for ${holding.name}:`, error)
@@ -100,10 +101,6 @@ watch (
       fetchHoldingPrices()
     }
   }, {immediate: true}
-)
-
-const holdings = computed(() => 
-    data.value.filter(holding => holding.type === props.type)
 )
 
 const search = computed({
@@ -173,22 +170,33 @@ const categoryValues = computed(() => ({
 }))
 
 function getPerformance(holding: Holding) {
-  const key = getKey(holding.type, holding.name)
+  const priceKey = `${holding.type}:${holding.id}`
+  const liveKey = getKey(holding.type, holding.name)
 
-  const baseline = prices.value[key]
-  const live = livePrices.value[key]
-  const tick = volatility.value[key]
+  const baseline = prices.value[priceKey]
+  const live = livePrices.value[liveKey]
+  const tick = volatility.value[liveKey]
 
-  if (!baseline || !live || baseline.bid === 0) {
-    return {
-      change: null,
-      volatility: tick?.predicted_volatility ?? null
-    }
-  }
+  console.log('[PERFORMANCE DEBUG]', {
+    liveKey,
+    tick,
+    predicted: tick?.predicted_volatility,
+    type: typeof tick?.predicted_volatility
+  })
+
+  console.log('[PERFORMANCE] lookup:', {
+    name: holding.name,
+    id: holding.id,
+    key: getKey(holding.type, holding.name),
+    volatility: volatility.value[getKey(holding.type, holding.name)]
+  })
 
   return {
-    change: ((live.bid - baseline.bid) / baseline.bid) * 100,
-    volatility: tick?.predicted_volatility ?? null
+    change: !baseline || !live || baseline.bid === 0 
+      ? null
+      : ((live.bid - baseline.bid) / baseline.bid) * 100, 
+
+      volatility: tick?.predicted_volatility ?? null
   }
 }
 
@@ -240,141 +248,147 @@ function getRowItems(row: Row<Holding>) {
   ]
 }
 
-const columns: TableColumn<Holding>[] = [
-  {
-    id: 'select',
-    header: ({ table }) =>
-      h(UCheckbox, {
-        'modelValue': table.getIsSomePageRowsSelected()
-          ? 'indeterminate'
-          : table.getIsAllPageRowsSelected(),
-        'onUpdate:modelValue': (value: boolean | 'indeterminate') =>
-          table.toggleAllPageRowsSelected(!!value),
-        'ariaLabel': 'Select all'
-      }),
-    cell: ({ row }) =>
-      h(UCheckbox, {
-        'modelValue': row.getIsSelected(),
-        'onUpdate:modelValue': (value: boolean | 'indeterminate') => 
-        row.toggleSelected(!!value),
-        'ariaLabel': 'Select row'
-      })
-  },
-  {
-    accessorKey: 'name',
-    header: 'Holding',
-    cell: ({ row }) => {
-      return h('div', { class: 'flex flex-col gap-1' }, [
-        h('p', { class: 'font-medium text-highlighted' }, row.original.name),
-        h('p', { class: 'text-sm text-muted' }, row.original.id)
-      ])
-    }
-  },
-  {
-    id: 'price',
-    header: 'Current price',
-    cell: ({ row }) => {
-      const key = `${row.original.type}:${row.original.id}`
-      const price = prices.value[key]
+const columns = computed<TableColumn<Holding>[]>(() => {
+  volatility.value
+  livePrices.value
+  prices.value 
 
-      if (!price) {
-          return h('span', {
-            class: 'text-muted text-sm'
-          }, 'No price')
+  return [
+    {
+      id: 'select',
+      header: ({ table }) =>
+        h(UCheckbox, {
+          'modelValue': table.getIsSomePageRowsSelected()
+            ? 'indeterminate'
+            : table.getIsAllPageRowsSelected(),
+          'onUpdate:modelValue': (value: boolean | 'indeterminate') =>
+            table.toggleAllPageRowsSelected(!!value),
+          'ariaLabel': 'Select all'
+        }),
+      cell: ({ row }) =>
+        h(UCheckbox, {
+          'modelValue': row.getIsSelected(),
+          'onUpdate:modelValue': (value: boolean | 'indeterminate') => 
+          row.toggleSelected(!!value),
+          'ariaLabel': 'Select row'
+        })
+    },
+    {
+      accessorKey: 'name',
+      header: 'Holding',
+      cell: ({ row }) => {
+        return h('div', { class: 'flex flex-col gap-1' }, [
+          h('p', { class: 'font-medium text-highlighted' }, row.original.name),
+          h('p', { class: 'text-sm text-muted' }, row.original.id)
+        ])
       }
+    },
+    {
+      id: 'price',
+      header: 'Current price',
+      cell: ({ row }) => {
+        const key = `${row.original.type}:${row.original.id}`
+        const price = prices.value[key]
 
-      return h('div', {
-          class: 'flex flex-col gap-1'
-      }, [
-        h('span', {
-            class: 'font-semibold text-highlighted'
-        }, `$${price.bid.toFixed(2)}`),
-
-        h('span', {
-            class: 'text-xs text-muted'
-        }, `High: $${price.high.toFixed(2)} · Low: $${price.low.toFixed(2)}`),
-      ])
-    }
-  },
-
-  {
-    id: 'performance',
-    header: 'Performance',
-    cell: ({ row  }) => {
-      const performance = getPerformance(row.original)
-
-      return h('div', {
-        class: 'flex flex-col gap-1'
-      }, [
-        h('span', {
-          class: [
-          'font-semibold',
-          performance.change === null
-            ? 'text-muted'
-            : performance.change >= 0
-              ? 'text-success'
-              : 'text-error'
-          ]
-        }, performance.change === null 
-          ? '-'
-          : `${performance.change >= 0 ? '+' : ''}${performance.change.toFixed(2)}%`
-        ),
-
-        h('span', {
-          class: 'text-xs text-muted'
-        }, performance.volatility === null 
-          ? 'Volatility: -'
-          : `Volatility: ${(performance.volatility * 100).toFixed(2)}%`
-        )
-      ])
-    }
-  },
-
-
-  {
-    accessorKey: 'type',
-    header: 'Category',
-    filterFn: 'equals',
-    cell: ({ row }) => {
-      const color = typeColors[row.original.type]
-
-      return h('span', {
-        class: 'inline-flex items-center rounded-md px-2 py-1 text-xs font-medium border',
-        style: {
-          backgroundColor: `${color}20`,
-          color,
-          borderColor: `${color}50`
+        if (!price) {
+            return h('span', {
+              class: 'text-muted text-sm'
+            }, 'No price')
         }
-      }, typeLabels[row.original.type])
-    }
-  },
 
-  {
-    id: 'actions',
-    cell: ({ row }) => {
-      return h(
-        'div',
-        { class: 'text-right' },
-        h(
-          UDropdownMenu,
-          {
-            content: {
-              align: 'end'
+        return h('div', {
+            class: 'flex flex-col gap-1'
+        }, [
+          h('span', {
+              class: 'font-semibold text-highlighted'
+          }, `$${price.bid.toFixed(2)}`),
+
+          h('span', {
+              class: 'text-xs text-muted'
+          }, `High: $${price.high.toFixed(2)} · Low: $${price.low.toFixed(2)}`),
+        ])
+      }
+    },
+
+    {
+      id: 'performance',
+      header: 'Performance',
+      cell: ({ row  }) => {
+        const performance = getPerformance(row.original)
+
+        return h('div', {
+          class: 'flex flex-col gap-1'
+        }, [
+          h('span', {
+            class: [
+            'font-semibold',
+            performance.change === null
+              ? 'text-muted'
+              : performance.change >= 0
+                ? 'text-success'
+                : 'text-error'
+            ]
+          }, performance.change === null 
+            ? '-'
+            : `${performance.change >= 0 ? '+' : ''}${performance.change.toFixed(2)}%`
+          ),
+
+          h('span', {
+            class: 'text-xs text-muted'
+          }, performance.volatility === null 
+            ? 'Volatility: -'
+            : `Volatility: ${(performance.volatility * 100).toFixed(2)}%`
+          )
+        ])
+      }
+    },
+
+
+    {
+      accessorKey: 'type',
+      header: 'Category',
+      filterFn: 'equals',
+      cell: ({ row }) => {
+        const color = typeColors[row.original.type]
+
+        return h('span', {
+          class: 'inline-flex items-center rounded-md px-2 py-1 text-xs font-medium border',
+          style: {
+            backgroundColor: `${color}20`,
+            color,
+            borderColor: `${color}50`
+          }
+        }, typeLabels[row.original.type])
+      }
+    },
+
+    {
+      id: 'actions',
+      cell: ({ row }) => {
+        return h(
+          'div',
+          { class: 'text-right' },
+          h(
+            UDropdownMenu,
+            {
+              content: {
+                align: 'end'
+              },
+              items: getRowItems(row)
             },
-            items: getRowItems(row)
-          },
-          () =>
-            h(UButton, {
-              icon: 'i-lucide-ellipsis-vertical',
-              color: 'neutral',
-              variant: 'ghost',
-              class: 'ml-auto'
-            })
+            () =>
+              h(UButton, {
+                icon: 'i-lucide-ellipsis-vertical',
+                color: 'neutral',
+                variant: 'ghost',
+                class: 'ml-auto'
+              })
+          )
         )
-      )
+      }
     }
-  }
-]
+  ]
+})
 
 const totalHoldings = computed(() => data.value?.length ?? 0)
 
