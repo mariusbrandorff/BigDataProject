@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from kafka import KafkaConsumer
 from kafka.structs import TopicPartition
 from kafka.consumer.fetcher import ConsumerRecord
-
+import msgspec
 
 @dataclass
 class HubMessage:
@@ -76,3 +76,17 @@ class Hub:
                     )
                     for queue in self.queues:
                         queue.put_nowait(hub_message)
+
+                if topic_partition.topic.endswith("_out_volatility"):
+                    try:
+                        prediction = msgspec.json.decode(message.value)
+
+                        cache_key = (
+                            topic_partition.topic,
+                            prediction["id"],
+                        )
+
+                        self.latest_volatility[cache_key] = message.value
+
+                    except Exception as e:
+                        print(f"[HUB] Invalid volatility message: {e}", flush=True)

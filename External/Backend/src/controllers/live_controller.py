@@ -53,14 +53,21 @@ class LiveController(Controller):
             while not should_stop.is_set():
                 try:
                     event = await queue.get()
-                    if (len(filtered) == 0): # Not requesting anything just keep waiting
+
+                    if not filtered: # Not requesting anything just keep waiting
                         continue
 
                     if event.topic.endswith("out_volatility"):
                         # Volatility
                         tick = msgspec.json.decode(event.value, type=VolatilityTick)
+                        
                         if filtered and (event.topic, tick.id) in filtered:
-                            yield msgspec.json.encode({"type": "volatility", "value": tick}).decode()
+                            await socket.send_text(
+                                msgspec.json.encode({
+                                    "type": "volatility", 
+                                    "value": tick})
+                                .decode()
+                            )
                         continue
 
                     buffer = io.BytesIO(event.value)
@@ -92,14 +99,15 @@ class LiveController(Controller):
                         filtered_events.append(serialized_event)
 
                     if filtered_events:
-                        print("[WS] Sending price events", flush=True)
                         await socket.send_text(
                             json.dumps({"type": "events", "value": filtered_events})
                         )
-                        print("[WS] Price events sent", flush=True)
+
+                except WebSocketDisconnect:
+                    should_stop.set()
+                    break
 
                 except Exception as e:
-                    print(f"[WS] Stream error: {e}", flush=True)
                     await socket.send_json({"error": str(e)})
                     should_stop.set()
 
