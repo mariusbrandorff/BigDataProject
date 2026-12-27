@@ -60,7 +60,7 @@ services:
 
   spark:
     build:
-      context: ./Spark/
+      context: ./Analytical/
       dockerfile: Dockerfile.analyser
     environment:
       - BOOTSTRAP_SERVERS=broker:29092
@@ -69,7 +69,7 @@ services:
 
   spark-trainer:
     build:
-      context: ./Spark/
+      context: ./Analytical/
       dockerfile: Dockerfile.trainer
     environment:
       - BOOTSTRAP_SERVER=broker:29092

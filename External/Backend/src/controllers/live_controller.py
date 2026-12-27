@@ -114,7 +114,24 @@ class LiveController(Controller):
         async def handle_receive() -> Any:
             nonlocal filtered
             await socket.send_json({"handle_receive": "start"})
-            async for event in socket.iter_json():
+            while not should_stop.is_set():
+                raw_event = await socket.receive()
+                if raw_event["type"] == "websocket.disconnect":
+                    should_stop.set()
+                    break
+
+                payload = raw_event.get("text")
+                if payload is None:
+                    payload = raw_event.get("bytes")
+                if payload is None:
+                    continue
+
+                try:
+                    event = msgspec.json.decode(payload)
+                except (msgspec.DecodeError, TypeError):
+                    await socket.send_json({"error": "Invalid JSON WebSocket message"})
+                    continue
+
                 if event.get("type") == "filter":
                     _filter: list[tuple[str, str]] = event.get("filter")
                     filtered = [

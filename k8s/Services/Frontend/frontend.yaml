@@ -39,4 +39,4 @@ spec:
           ports:
             - {containerPort: 3000}
           env:
-            - {name: NUXT_PUBLIC_API_BASE, value: "http://backend:80/api"}
+            - {name: NUXT_PUBLIC_API_BASE, value: "http://backend:80"}
