@@ -76,7 +76,12 @@ def push_images(tags: list[str]):
         subprocess.run(["docker", "push", tag], check=True)
 
 
-def main(version: str | None = None, latest: bool = False, force: bool = False):
+def main(
+    version: str | None = None,
+    latest: bool = False,
+    force: bool = False,
+    specific_image: str | None = None,
+):
     # Check if git is clean
     status = git("status", "--porcelain")
     if status and not force:
@@ -93,9 +98,15 @@ def main(version: str | None = None, latest: bool = False, force: bool = False):
     for key, group in projects.items():
         print(f"{key}:")
         for image in group["images"]:
-            print(f"  {image['name']}")
+            image_name = image["name"]
+            if (
+                specific_image is not None
+                and specific_image.lower() != image_name.lower()
+            ):
+                continue
+            print(f"  {image_name}")
             tag = build_image(
-                f"{group['prefix']}-{image['name']}", image["path"], image_ver, latest
+                f"{group['prefix']}-{image_name}", image["path"], image_ver, latest
             )
             print(f"HERE: {tag}")
             if isinstance(tag, list):
@@ -129,8 +140,9 @@ if __name__ == "__main__":
         help="Force (Ignores the git clean check, use sparingly)",
         action="store_true",
     )
+    parser.add_argument("-i", "--image", help="Specify an image to build", default=None)
 
     args = parser.parse_args()
 
-    main(args.version, args.latest, args.force)
-
+    print(f"'{args.image}'")
+    main(args.version, args.latest, args.force, args.image)
