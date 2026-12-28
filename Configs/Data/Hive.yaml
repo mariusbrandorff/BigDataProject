@@ -80,7 +80,9 @@ spec:
             - name: SERVICE_NAME
               value: hiveserver2
             - name: SERVICE_OPTS
-              value: "-Dhive.metastore.uris=thrift://hive-metastore:9083"
+              value: >-
+                -Dhive.metastore.uris=thrift://hive-metastore:9083
+                -Dhive.vectorized.execution.enabled=false
             - name: IS_RESUME
               value: "true"
           resources:
