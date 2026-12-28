@@ -287,7 +287,7 @@ class ATransformer:
                     day_v = list(day_v)
                 
                     table = pyarrow.Table.from_pylist(day_v, schema=PrunedParquetSchema)
-                    filename = f"{self.hdfs_folder}/parquet/topic={self.topic_name}/source={source}/dt={date}/{self.parquet_name(day_v)}"
+                    filename = f"{self.hdfs_folder}/parquet/topic={self.topic_name}/source={source}/dt={date}/{self.parquet_name(day_v)}".replace(" ", "_")
 
                     buf = io.BytesIO()
                     parquet.write_table(table, buf) # Write to memory

@@ -83,6 +83,13 @@ spec:
               value: "-Dhive.metastore.uris=thrift://hive-metastore:9083"
             - name: IS_RESUME
               value: "true"
+          resources:
+            requests:
+              memory: "2Gi"
+              cpu: "200m"
+            limits:
+              memory: "4Gi"
+              cpu: "2"
           ports:
             - containerPort: 10000
               name: thrift
