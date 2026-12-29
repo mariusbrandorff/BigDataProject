@@ -81,6 +81,7 @@ spec:
               value: hiveserver2
             - name: SERVICE_OPTS
               value: >-
+                -Xmx2560m
                 -Dhive.metastore.uris=thrift://hive-metastore:9083
                 -Dhive.vectorized.execution.enabled=false
             - name: IS_RESUME

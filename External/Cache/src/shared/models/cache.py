@@ -36,8 +36,8 @@ class AnalyticsEvent(Base):
         self.identifier_id = identifier_id
         self.timestamp = timestamp
         self.bid = bid
-        self.high = high
-        self.low = low
+        self.high = high | None
+        self.low = low | None
         self.topic = topic
         self.source = source
         self.dt = dt
@@ -49,12 +49,12 @@ class AnalyticsEvent(Base):
 
     timestamp: Mapped[datetime] = mapped_column(DateTime(False), nullable=False)
     bid: Mapped[float] = mapped_column(Float())
-    high: Mapped[float] = mapped_column(Float())
-    low: Mapped[float] = mapped_column(Float())
+    high: Mapped[float] = mapped_column(Float(), nullable=True)
+    low: Mapped[float] = mapped_column(Float(), nullable=True)
     topic: Mapped[str] = mapped_column(String(32))
     source: Mapped[str] = mapped_column(String(32))
     dt: Mapped[date] = mapped_column(Date(), nullable=False)
 
     __table_args__ = (
-        UniqueConstraint("identifier_id", "timestamp", "bid", "high", "low", "topic", "source", "dt", name="uq_all_analytics_event"),
+        UniqueConstraint("identifier_id", "timestamp", "bid", "high", "low", "topic", "source", "dt", name="uq_all_analytics_event", postgresql_nulls_not_distinct=True),
     )
