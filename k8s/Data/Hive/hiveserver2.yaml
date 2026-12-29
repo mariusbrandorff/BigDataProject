@@ -1,0 +1,50 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: hiveserver2
+  labels: {app: hiveserver2}
+spec:
+  selector: {app: hiveserver2}
+  ports:
+    - {name: thrift, port: 10000, targetPort: 10000}
+    - {name: http, port: 10002, targetPort: 10002}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: hiveserver2
+  labels: {app: hiveserver2}
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: hiveserver2}
+  template:
+    metadata:
+      labels: {app: hiveserver2}
+    spec:
+      initContainers:
+        - name: wait-for-metastore
+          image: busybox:1.36
+          command: ["sh", "-c", "until nc -z -w2 hive-metastore 9083; do echo waiting for metastore; sleep 3; done"]
+      containers:
+        - name: hiveserver2
+          image: apache/hive:4.2.1
+          env:
+            - {name: SERVICE_NAME, value: hiveserver2}
+            - {name: HIVE_CUSTOM_CONF_DIR, value: /hive_conf}
+            - {name: IS_RESUME, value: "true"}
+          ports:
+            - {containerPort: 10000, name: thrift}
+            - {containerPort: 10002, name: http}
+          readinessProbe:
+            tcpSocket: {port: 10000}
+            initialDelaySeconds: 30
+            periodSeconds: 10
+          volumeMounts:
+            - {name: hive-conf, mountPath: /hive_conf, readOnly: true}
+      volumes:
+        - name: hive-conf
+          projected:
+            sources:
+              - configMap: {name: hadoop-conf}
+              - configMap: {name: hive-conf}

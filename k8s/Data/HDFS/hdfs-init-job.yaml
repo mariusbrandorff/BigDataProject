@@ -1,0 +1,28 @@
+# One-shot: create the HDFS directories Hive and the transformer need.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: hdfs-init
+spec:
+  backoffLimit: 10
+  template:
+    spec:
+      restartPolicy: OnFailure
+      containers:
+        - name: hdfs-init
+          image: apache/hadoop:3.3.6
+          securityContext: {runAsUser: 0}
+          command:
+            - bash
+            - -c
+            - |
+              until hdfs dfs -mkdir -p /tmp /user/hive/warehouse /ingestion/parquet; do sleep 3; done
+              hdfs dfs -chmod 1777 /tmp
+              hdfs dfs -chown -R hive /user/hive
+              hdfs dfs -chmod 777 /ingestion /ingestion/parquet
+          volumeMounts:
+            - {name: hadoop-conf, mountPath: /opt/hadoop/etc/hadoop/core-site.xml, subPath: core-site.xml, readOnly: true}
+            - {name: hadoop-conf, mountPath: /opt/hadoop/etc/hadoop/hdfs-site.xml, subPath: hdfs-site.xml, readOnly: true}
+      volumes:
+        - name: hadoop-conf
+          configMap: {name: hadoop-conf}

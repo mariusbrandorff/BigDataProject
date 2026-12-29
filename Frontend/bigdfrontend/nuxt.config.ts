@@ -1,8 +1,6 @@
+/* eslint-disable @stylistic/no-tabs */
 // https://nuxt.com/docs/api/configuration/nuxt-config
 export default defineNuxtConfig({
-  runtimeConfig: {
-    apiBase: 'http://localhost:8080/api'
-  },
 
   modules: [
     '@nuxt/eslint',
@@ -13,7 +11,6 @@ export default defineNuxtConfig({
   devtools: {
     enabled: true
   },
-
   css: ['~/assets/css/main.css'],
 
   ui: {
@@ -26,11 +23,24 @@ export default defineNuxtConfig({
     }
   },
 
+  runtimeConfig: {
+    public: {
+      apiBase: 'http://localhost:8000'
+    }
+  },
+
   routeRules: {
     '/api/**': {
       cors: true
     }
   },
+
+    //for the websocket
+    nitro: {
+      experimental: {
+        websocket: true,
+      },
+    },
 
   compatibilityDate: '2026-06-30',
 

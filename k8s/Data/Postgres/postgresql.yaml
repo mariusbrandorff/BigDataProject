@@ -1,0 +1,55 @@
+# Shared Postgres: Hive metastore DB ("hive") + analytics cache DB (created by postgres/init.sql).
+# ConfigMap "postgres-init" is created from ./postgres/init.sql by create-configmaps.sh
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgresql
+  labels: {app: postgresql}
+spec:
+  selector: {app: postgresql}
+  ports:
+    - {name: pg, port: 5432, targetPort: 5432}
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: postgresql
+spec:
+  serviceName: postgresql
+  replicas: 1
+  selector:
+    matchLabels: {app: postgresql}
+  template:
+    metadata:
+      labels: {app: postgresql}
+    spec:
+      containers:
+        - name: postgresql
+          image: postgres:16
+          ports:
+            - {containerPort: 5432, name: pg}
+          env:
+            - {name: POSTGRES_DB, value: hive}
+            - name: POSTGRES_USER
+              valueFrom: {secretKeyRef: {name: postgres-credentials, key: POSTGRES_USER}}
+            - name: POSTGRES_PASSWORD
+              valueFrom: {secretKeyRef: {name: postgres-credentials, key: POSTGRES_PASSWORD}}
+            - {name: PGDATA, value: /var/lib/postgresql/data/pgdata}
+          readinessProbe:
+            exec:
+              command: ["pg_isready", "-U", "hive", "-d", "hive"]
+            periodSeconds: 5
+            failureThreshold: 20
+          volumeMounts:
+            - {name: pg-data, mountPath: /var/lib/postgresql/data}
+            - {name: init, mountPath: /docker-entrypoint-initdb.d/01-init-db.sql, subPath: init.sql, readOnly: true}
+      volumes:
+        - name: init
+          configMap: {name: postgres-init}
+  volumeClaimTemplates:
+    - metadata:
+        name: pg-data
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests: {storage: 2Gi}

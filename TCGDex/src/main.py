@@ -1,15 +1,15 @@
 from argparse import ArgumentParser
 import asyncio
+from concurrent.futures import ThreadPoolExecutor, wait
 from tcgdexHandler import TCGDexHandler
-from kafka_watch import main as kafkamain, parse as kafkaparse
-from regular import job_get_tracked_cards, main as cronmain
+from regular import main as cron_main
+from kafka_watch import main as kafka_main
 from apscheduler.schedulers.blocking import BlockingScheduler
 from apscheduler.triggers.cron import CronTrigger
-from hiveController import create_tables
 from envdefault import EnvDefault
 
 
-async def main():
+def main():
     parser = ArgumentParser()
     parser.add_argument(
         "-b",
@@ -46,16 +46,30 @@ async def main():
         help="Specify the out topic to process (can also be specified using OUT_TOPIC environment variable)",
     )
     
+    parser.add_argument(
+        "-s",
+        "--schedule",
+        action=EnvDefault,
+        envvar="SCHEDULE",
+        default="*/5 * * * *"
+    )
 
-    create_tables()
-    
     # TODO: This is only done for testing purposes, should be implemented properly
     args = parser.parse_args()
-    handler = TCGDexHandler(in_topic=args.in_topic, out_topic=args.out_topic, bootstrap_servers=args.bootstrap_server)
-    handler.start()
-    scheduler = BlockingScheduler()
-    scheduler.add_job(job_get_tracked_cards, CronTrigger.from_crontab("*/1 * * * *"), args=[handler])
-    scheduler.start()
+
+    print(f"Starting with: In: '{args.in_topic}', Out: '{args.out_topic}', Bootstrap: '{args.bootstrap_server}', Hive: '{args.hive_host}', Schedule: '{args.schedule}")
+    handler = TCGDexHandler(args.in_topic, args.out_topic, args.bootstrap_server, args.hive_host)
+
+    with ThreadPoolExecutor(2) as pool:
+        futures = [
+            pool.submit(cron_main, handler),
+            pool.submit(kafka_main, handler)
+        ]
+        while wait(futures, timeout=0.5).not_done:  # stay responsive to signals
+            pass
+    
+    for future in futures:
+        future.result()
 
 if __name__ == "__main__":
-    asyncio.run(main())
+    main()

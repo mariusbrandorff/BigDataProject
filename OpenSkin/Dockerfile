@@ -14,8 +14,9 @@ RUN python -m compileall -q .
 COPY ./openskinSchema.avsc ./
 
 # ENV BOOTSTRAP_SERVER # needs to be defined when running, can't have a default that's expected to work
-ENV BOOTSTRAP_SERVER="localhost:9092"
-ENV IN_TOPIC="openskin_in"
-ENV OUT_TOPIC="openskin_out"
+# ENV BOOTSTRAP_SERVER="localhost:9092"
+# ENV IN_TOPIC="openskin_in"
+# ENV OUT_TOPIC="openskin_out"
+ENV PYTHONUNBUFFERED=1
 
 ENTRYPOINT ["python", "main.py"]

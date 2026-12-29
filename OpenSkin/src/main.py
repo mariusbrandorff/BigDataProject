@@ -5,6 +5,7 @@ from openskinhandler import OpenSkinHandler
 from envdefault import EnvDefault
 
 def main():
+    print("Whaaaaaaaaaaaat?")
     parser = ArgumentParser()
 
     parser.add_argument(
@@ -14,6 +15,15 @@ def main():
         action=EnvDefault,
         envvar="BOOTSTRAP_SERVER",
         help="Kafka bootstrap server"
+    )
+
+    parser.add_argument(
+        "-H",
+        "--hive-host",
+        dest="hive_host",
+        action=EnvDefault,
+        envvar="HIVE_HOST",
+        help="HiveServer2 host and port",
     )
 
     parser.add_argument(
@@ -35,11 +45,13 @@ def main():
     )   
 
     args = parser.parse_args()
+    print(f"Starting with: In: '{args.in_topic}', Out: '{args.out_topic}', Bootstrap: '{args.bootstrap_server}'")
 
     kafkaHandler = OpenSkinHandler(
         in_topic=args.in_topic,
         out_topic=args.out_topic,
-        bootstrap_servers=args.bootstrap_server
+        bootstrap_servers=args.bootstrap_server,
+        hive_host=args.hive_host,
     )
 
     kafkaHandler.start()
@@ -53,4 +65,5 @@ def main():
         print(f"Åh nej, de lagde på: {e}")
 
 if __name__ == "__main__":
+    print("is working?")
     main()

@@ -8,19 +8,30 @@ import {
     format
 } from 'date-fns'
 
-import type { Holding, HoldingPrice, Period, Range } from '~/types'
+import type { Holding, HoldingPrice, HoldingType, Period, Range } from '~/types'
+
+const props = defineProps<{
+  id: string
+  type: HoldingType
+  title: string
+}>()
 
 type PriceHistory = {
     type: Holding['type']
     records: HoldingPrice[]
 }
 
-const { data: holdings, error: holdingsError } = await useFetch<Holding[]>(
-    '/api/holdings',
-    {
-        default: () => []
-    }
+const {data, statusAPI, errorAPI} = await useAsyncData<Holding[]>(
+  `home-holdings`,
+  () => $fetch<Holding[]>(
+    `/api/holdings/holdingList`
+  ),
+  {
+    default: () => []
+  }
 )
+
+const holdings = computed(() => data.value )
 
 const {
     data: histories,
@@ -32,9 +43,10 @@ const {
         const results = await Promise.all(
             holdings.value.map(async (holding) => {
                 try {
-                    const records = await $fetch<HoldingPrice[]>('/api/holdingPrice', {
+                    const records = await $fetch<HoldingPrice[]>(
+                        `/api/holdings/${encodeURIComponent(holding.name)}/price`, {
                         query: {
-                            id: holding.id
+                            type: holding.type
                         }
                     })
 
@@ -61,7 +73,9 @@ const {
     },
     {
         watch: [
-            () => holdings.value.map(h => h.id).join(',')
+            () => holdings.value
+                .map(h => `${h.type}:${h.id}:${h.name}`)
+                .join(',')
         ], 
         default: () => []
     }
@@ -114,7 +128,7 @@ const chartData = computed(() => {
         const totals = {
             cs: 0,
             pokemon: 0,
-            stock: 0
+            stocks: 0
         }
 
         for (const history of histories.value) {
@@ -137,7 +151,7 @@ const chartData = computed(() => {
                 date: formatDate(date),
                 timestamp: date.getTime(),
                 ...totals,
-                total: totals.cs + totals.pokemon + totals.stock
+                total: totals.cs + totals.pokemon + totals.stocks
             }
         })
     })
@@ -173,7 +187,7 @@ const latest = computed(() => chartData.value.at(-1))
       v-if="holdingsError || error"
       color="error"
       title="Unable to load price history"
-      :description="holdingsError?.message || error?.message"
+      :description="errorAPI?.message || error?.message"
       class="m-4"
     />
 
@@ -210,7 +224,7 @@ const latest = computed(() => chartData.value.at(-1))
   :categories="[
     { key: 'cs', label: 'Counter-Strike' },
     { key: 'pokemon', label: 'Pokémon' },
-    { key: 'stock', label: 'Stocks' },
+    { key: 'stocks', label: 'Stocks' },
     { key: 'total', label: 'Total' }
   ]"
   :colors="[

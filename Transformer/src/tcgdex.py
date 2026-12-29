@@ -20,33 +20,36 @@ class TCGDexTransformer(ATransformer):
             prices = record.get("tcgplayer")
 
             if not prices:
+                self.LOGGER.warning(
+                    f"{record['id']} doesn't have a price from tcgplayer"
+                )
                 continue
 
             if isinstance(prices, str):
                 prices = json.loads(prices)
 
+            price = prices.get("normal")
+
+            if not isinstance(price, dict):
+                continue
+
             timestamp = prices.get("updated") or record["observed_at"]
+            card_id = f"{record['id']}_normal"
 
-            for variant, price in prices.items():
-                if not isinstance(price, dict):
-                    continue
+            key = (card_id, source, timestamp)
 
-                card_id = f"{record['id']}_{variant}"
+            if key in seen:
+                continue
 
-                key = (card_id, source, timestamp)
+            seen.add(key)
 
-                if key in seen:
-                    continue
-
-                seen.add(key)
-
-                groups.setdefault(source, []).append({
-                    "id": card_id,
-                    "bid": price.get("marketPrice"),
-                    "high": price.get("highPrice"),
-                    "low": price.get("lowPrice"),
-                    "timestamp": timestamp,
-                })
+            groups.setdefault(source, []).append({
+                "id": card_id,
+                "bid": price.get("marketPrice"),
+                "high": price.get("highPrice"),
+                "low": price.get("lowPrice"),
+                "timestamp": timestamp,
+            })
 
         return groups
     

@@ -2,23 +2,8 @@ import type { AvatarProps } from '@nuxt/ui'
 
 export type UserStatus = 'subscribed' | 'unsubscribed' | 'bounced'
 export type SaleStatus = 'paid' | 'failed' | 'refunded'
-export type HoldingType = 'cs' | 'pokemon' | 'stock'
-
-export interface User {
-  id: number
-  name: string
-  email: string
-  avatar?: AvatarProps
-  status: UserStatus
-  location: string
-}
-
-export interface Member {
-  name: string
-  username: string
-  role: 'member' | 'owner'
-  avatar: AvatarProps
-}
+export type HoldingType = 'cs' | 'pokemon' | 'stocks'
+export type Period = 'daily' | 'weekly' | 'monthly'
 
 export interface Stat {
   title: string
@@ -27,17 +12,6 @@ export interface Stat {
   variation: number
   formatter?: (value: number) => string
 }
-
-export interface Sale {
-  id: string
-  date: string
-  status: SaleStatus
-  email: string
-  amount: number
-}
-
-export type Period = 'daily' | 'weekly' | 'monthly'
-
 export interface Range {
   start: Date
   end: Date
@@ -54,5 +28,19 @@ export interface HoldingPrice {
   bid: number
   high: number
   low: number
+  timestamp: string
+}
+
+export interface HoldingHistory {
+  holding: Holding
+  prices: HoldingPrice[]
+}
+
+export interface VolatilityTick {
+  id: string
+  topic: string
+  observed_variance: number
+  predicted_variance: number
+  predicted_volatility: number
   timestamp: string
 }

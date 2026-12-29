@@ -15,6 +15,8 @@ import io
 from datetime import datetime, timezone
 from pathlib import Path
 
+from sqlalchemy import create_engine, text
+
 NEW_MSG = b"\x00"
 NEW_SCHEMA = b"\x01"
 
@@ -24,11 +26,19 @@ class OpenSkinHandler:
     in_topic: str
     out_topic: str
     bootstrap_servers: str
+    hive_host: str
 
-    def __init__(self, in_topic: str, out_topic: str, bootstrap_servers: str):
+    def __init__(
+        self,
+        in_topic: str,
+        out_topic: str,
+        bootstrap_servers: str,
+        hive_host: str,
+    ):
         self.in_topic = in_topic
         self.out_topic = out_topic
         self.bootstrap_servers = bootstrap_servers
+        self.hive_host = hive_host
 
         self.skins: set[str] = set()
 
@@ -57,7 +67,8 @@ class OpenSkinHandler:
     def schema(self) -> avro.schema.Schema:
         """Returns the avro schema. If any changes have been made since last return, it loads the new schema."""
         if self._schema is None:
-            schema_path = Path(__file__).parent.parent / "openskinSchema.avsc"
+            # schema_path = Path(__file__).parent.parent / "openskinSchema.avsc"
+            schema_path = Path("openskinSchema.avsc")
             schema_str = schema_path.read_text(encoding=("utf-8"))
             self._schema = avro.schema.parse(schema_str)
             
@@ -82,14 +93,31 @@ class OpenSkinHandler:
         return False
 
     def start(self):
-        # thread listens for new skins to track.
+        self.load_tracked_skins()
         self.kafka_thread = threading.Thread(None, self.kafka_listen, daemon=True)
-
-        #fetches information about tracked skins
         self.retrieve_thread = threading.Thread(None, self.retrieve_skins, daemon=True)
-        
+
         self.kafka_thread.start()
         self.retrieve_thread.start()
+
+    def load_tracked_skins(self):
+        while True:
+            engine = None
+            try:
+                engine = create_engine(f"hive://{self.hive_host}/analytics")
+                with engine.connect() as connection:
+                    rows = connection.execute(
+                        text("SELECT DISTINCT id FROM events WHERE topic = 'openskin'")
+                    )
+                    self.skins.update(row[0] for row in rows if row[0])
+                print(f"Restored {len(self.skins)} tracked CS items from Hive", flush=True)
+                return
+            except Exception as e:
+                print(f"Could not load tracked CS items from Hive: {e}; retrying in 5 seconds", flush=True)
+                time.sleep(5)
+            finally:
+                if engine is not None:
+                    engine.dispose()
 
     # Convert skin objects into Avro bytes
     def serialize(self, skin) -> bytes:

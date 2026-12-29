@@ -1,30 +1,37 @@
 <script setup lang="ts">
 import { sub } from 'date-fns'
 import type { DropdownMenuItem } from '@nuxt/ui'
-import type { Period, Range } from '~/types'
+import type { Period, Range, Holding, HoldingHistory, HoldingType } from '~/types'
+
+const props = defineProps<{
+  id: string
+  type: HoldingType
+}>()
 
 const route = useRoute()
 const holdingId = computed(() => route.params.id as string)
+const holdingType = computed(() => route.query.type as HoldingType)
 
-const { data: holdings, status } = await useFetch<Holding[]>(
-  '/api/holdings'
+const {data: holding, status, error} = await useAsyncData<HoldingHistory>(
+  `holding-${holdingId.value}`,
+  () => $fetch<HoldingHistory>(
+    `/api/holdings/${encodeURIComponent(holdingId.value)}/history`,
+    {
+      query: {
+        type: holdingType.value
+      }
+    }
+  ),
+  {
+    watch: [holdingId, holdingType]
+  }
 )
 
-const holding = computed(() =>
-  holdings.value?.find(h => h.id === holdingId.value)
+const holdingData = computed(() =>
+  holding.value?.holding
 )
 
 const { isNotificationsSlideoverOpen } = useDashboard()
-
-const items = [[{
-  label: 'New mail',
-  icon: 'i-lucide-send',
-  to: '/inbox'
-}, {
-  label: 'New customer',
-  icon: 'i-lucide-user-plus',
-  to: '/customers'
-}]] satisfies DropdownMenuItem[][]
 
 const range = shallowRef<Range>({
   start: sub(new Date(), { days: 14 }),
@@ -36,15 +43,15 @@ const period = ref<Period>('daily')
 <template>
   <UDashboardPanel id="holding">
     <template #header>
-      <UDashboardNavbar :title="holding?.name?? 'Holding name N/A'" :ui="{ right: 'gap-3' }">
+      <UDashboardNavbar :title="holdingData?.name ?? 'Holding name N/A'" :ui="{ right: 'gap-3' }">
         <template #leading>
           <UDashboardSidebarCollapse />
         </template>
 
         <template #right>
-          <UDropdownMenu :items="items">
+          <!-- <UDropdownMenu :items="items">
             <UButton icon="i-lucide-plus" size="md" class="rounded-full" />
-          </UDropdownMenu>
+          </UDropdownMenu> -->
         </template>
       </UDashboardNavbar>
 
@@ -59,7 +66,7 @@ const period = ref<Period>('daily')
     </template>
 
     <template #body>
-      <HistoryChart :id="holdingId" :period="period" :range="range" />
+      <HistoryChart :id="holdingId" :type="holdingType" :period="period" :range="range" />
     </template>
   </UDashboardPanel>
 </template>

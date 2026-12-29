@@ -8,14 +8,27 @@ const UDropdownMenu = resolveComponent('UDropdownMenu')
 const table = useTemplateRef('table')
 
 const props = defineProps<{
-    type: HoldingType
-    title: string
+  id: string
+  type: HoldingType
+  title: string
 }>()
 
+/* // For mock data
 const { data, status } = await useFetch<Holding[]>('/api/holdings', {
   lazy: true,
   default: () => []
-})
+})*/
+
+// Dosen't work: Faild to load holdings
+const {data, status, error} = await useAsyncData<Holding[]>(
+  `holdings-${props.type}`,
+  () => $fetch<Holding[]>(
+    `/api/holdings/holdingList`
+  ),
+  {
+    default: () => []
+  }
+)
 
 const holdings = computed(() => 
     data.value.filter(holding => holding.type === props.type)
@@ -31,6 +44,15 @@ const filteredHoldings = computed(() => {
     return holdings.value.filter(holding =>
         holding.name.toLowerCase().includes(query)
     )
+})
+
+const categoryColor = computed(() => {
+  const colors: Record<HoldingType, string > = {
+    stocks: '#60a5fa',
+    pokemon: '#a78bfa',
+    cs: '#d2ac31'
+  }
+  return colors[props.type]
 })
 
 
@@ -56,7 +78,12 @@ const columns: TableColumn<Holding>[] = [
           color: 'neutral',
           variant: 'ghost',
           trailingIcon: 'i-lucide-arrow-up-right',
-          onClick: () => navigateTo(`/holdings/${row.original.id}/holding`)
+          onClick: () => navigateTo({
+            path: `/holdings/${encodeURIComponent(row.original.name)}/holding`,
+            query: {
+              type: row.original.type
+            }
+          })
         })
         )
     }
@@ -91,11 +118,18 @@ const totalHoldings = computed(() => holdings.value.length)
         </UCard>
 
         <UCard>
-          <p class="text-sm text-muted">Category</p>
-          <p class="text-2xl font-semibold">
-            {{ title }}
-          </p>
-        </UCard>
+  <p class="text-sm text-muted">Category</p>
+  <p
+    class="text-2xl font-semibold"
+    :style="{ color: categoryColor }"
+  >
+    {{ title }}
+  </p>
+  <div
+    class="h-1 rounded-full mt-3"
+    :style="{ backgroundColor: categoryColor }"
+  />
+</UCard>
       </div>
 
       <!-- Search -->

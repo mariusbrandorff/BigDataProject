@@ -1,9 +1,20 @@
 <script setup lang="ts">
 import type { Holding } from '~/types'
 
+/* // For mock data
 const { data: holdings } = await useFetch<Holding[]>('/api/holdings', {
     default: () => []
-})
+})*/
+
+const {data: holdings, status, error} = await useAsyncData<Holding[]>(
+  `overview-holdings`,
+  () => $fetch<Holding[]>(
+    `/api/holdings/holdingList`
+  ),
+  {
+    default: () => []
+  }
+)
 
 const stats = computed(() => [
     {
@@ -14,8 +25,8 @@ const stats = computed(() => [
         title: 'Stocks & Assets',
         icon: 'i-lucide-circle-dollar-sign',
         color: '#60a5fa',
-        value: holdings.value.filter(h => h.type === 'stock').length,
-        to: '/categories/stock'
+        value: holdings.value.filter(h => h.type === 'stocks').length,
+        to: '/categories/stocks'
     }, {   
         title: 'Pokémon cards',
         icon: 'i-lucide-playing-cards-fan',

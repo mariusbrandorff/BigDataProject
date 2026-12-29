@@ -1,0 +1,45 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: tcgdex
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: tcgdex
+  template:
+    metadata:
+      labels:
+        app: tcgdex
+    spec:
+      # initContainers:
+      #   - name: wait-for-broker
+      #     image: busybox:1.38.0
+      #     command: ['sh', '-c', 'until nc -z broker 29092; do echo waiting for broker; sleep 2; done;']
+      #   - name: wait-for-hive
+      #     image: busybox
+      #     command: ['sh', '-c', 'until nc -z hiveserver2 10000; do echo waiting for hive; sleep 2; done;']
+      #   - name: wait-for-hive-init
+      #     image: busybox
+      #     command: ['sh', '-c', 'until nc -z hive-init 8080; do echo waiting for hive-init; sleep 2; done;']
+      containers:
+        - name: tcgdex-handler
+          image: ghcr.io/official-acki/bigdataproject/ingestion-tcgdex:latest
+          env:
+            - name: BOOTSTRAP_SERVER
+              value: kafka:9092
+            - name: HIVE_HOST
+              value: hiveserver2:10000
+            - name: IN_TOPIC
+              value: tcgdex_in
+            - name: OUT_TOPIC
+              value: tcgdex_out
+            - name: SCHEDULE
+              value: "* */1 * * *" # every hour
+          resources:
+            requests:
+              memory: "256Mi"
+              cpu: "100m"
+            limits:
+              memory: "512Mi"
+              cpu: "500m"

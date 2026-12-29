@@ -4,15 +4,48 @@ services:
   biquote:
     build: ./Biquote/
     environment:
-      - BOOTSTRAP_SERVER=broker:9092
+      - BOOTSTRAP_SERVER=broker:29092
       - HIVE_HOST=hiveserver2:10000
       - IN_TOPIC=biquote_in
       - OUT_TOPIC=biquote_out
     depends_on:
-      - broker
-      - hiveserver2
-      - hive-init
+      broker:
+        condition: service_started
+      hiveserver2:
+        condition: service_started
+      hive-init:
+        condition: service_completed_successfully
 
+  openskin:
+    build: ./OpenSkin/
+    environment:
+      - BOOTSTRAP_SERVER=broker:29092
+      - HIVE_HOST=hiveserver2:10000
+      - IN_TOPIC=openskin_in
+      - OUT_TOPIC=openskin_out
+    depends_on:
+      broker:
+        condition: service_started
+      hiveserver2:
+        condition: service_started
+      hive-init:
+        condition: service_completed_successfully
+
+  tcgdex:
+    build: ./TCGDex/
+    environment:
+      - BOOTSTRAP_SERVER=broker:29092
+      - HIVE_HOST=hiveserver2:10000
+      - IN_TOPIC=tcgdex_in
+      - OUT_TOPIC=tcgdex_out
+      - SCHEDULE=* */1 * * *
+    depends_on:
+      broker:
+        condition: service_started
+      hiveserver2:
+        condition: service_started
+      hive-init:
+        condition: service_completed_successfully
 
   transformer:
     build: ./Transformer/
@@ -25,6 +58,67 @@ services:
       - datanode
     restart: on-failure
 
+  spark:
+    build:
+      context: ./Analytical/
+      dockerfile: Dockerfile.analyser
+    environment:
+      - BOOTSTRAP_SERVERS=broker:29092
+      - TOPICS=biquote,tcgdex,openskin
+      - HDFS_PATH=hdfs://namenode/volatility
+
+  spark-trainer:
+    build:
+      context: ./Analytical/
+      dockerfile: Dockerfile.trainer
+    environment:
+      - BOOTSTRAP_SERVER=broker:29092
+      - TOPICS=biquote,tcgdex,openskin
+      - HIVE_METASTORE_URI=thrift://hive-metastore:9083
+
+  frontend:
+    build: ./Frontend/
+    ports:
+      - "3000:3000"
+    environment:
+      - NUXT_PUBLIC_API_BASE=http://backend:80
+    depends_on:
+      - backend
+    networks:
+      - default
+
+  backend:
+    build: ./External/Backend/
+    ports:
+      - 8000:80
+    environment:
+      - CACHE_CONNECTION_STRING=postgresql+asyncpg://analyst:analyst@postgresql:5432/analytics
+      - BOOTSTRAP_SERVERS=broker:29092
+    depends_on:
+      - postgresql
+      - broker
+
+  cache:
+    build: ./External/Cache/
+    entrypoint:
+      - /bin/sh
+      - -c
+      - |
+        set -e
+        alembic upgrade head
+        exec python .
+    environment:
+      - CACHE_CONNECTION_STRING=postgresql+psycopg2://analyst:analyst@postgresql:5432/analytics
+      - HIVE_HOST=hiveserver2:10000
+    depends_on:
+      postgresql:
+        condition: service_started
+      hiveserver2:
+        condition: service_started
+      hive-init:
+        condition: service_completed_successfully
+    
+  # Extra tool for inspections
   kafka-ui:
     image: provectuslabs/kafka-ui
     environment:
@@ -32,14 +126,6 @@ services:
     ports:
       - 8080:8080
 
-  frontend:
-    build:
-      context: ./Frontend/
-      dockerfile: Dockerfile
-    ports:
-      - "3000:3000"
-    # environment:
-    #   NUXT_PUBLIC_API_BASE: http://backend:8000:/api venter på drengenes service :P      
 
 networks:
   default:
